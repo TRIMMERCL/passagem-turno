@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p ~/.android
           cp assinatura/debug.keystore ~/.android/debug.keystore
-          VERSION_CODE=$((1000 + ${{ github.run_number }})) node montar.js
+          VERSION_CODE=$((2000 + ${{ github.run_number }})) node montar.js
       - name: Gerar APK
         run: |
           cd android
