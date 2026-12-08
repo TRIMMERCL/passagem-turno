@@ -19,4 +19,21 @@ let g=fs.readFileSync(gp,'utf8');
 g=g.replace(/versionCode\s+\d+/,'versionCode '+(process.env.VERSION_CODE||100)).replace(/versionName\s+"[^"]*"/,'versionName "1.'+(process.env.VERSION_CODE||100)+'"');
 fs.writeFileSync(gp,g);
 
+// plugin proprio: WhatsApp direto e salvar na galeria
+const pkgDir=path.join(R,'android/app/src/main/java/com/campolimpo/passagem');
+cp(path.join(R,'nativo/PassagemPlugin.java'),path.join(pkgDir,'PassagemPlugin.java'));
+fs.writeFileSync(path.join(pkgDir,'MainActivity.java'),`package com.campolimpo.passagem;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PassagemPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`);
+
 run('npx cap sync android');

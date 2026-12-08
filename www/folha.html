@@ -19,8 +19,15 @@
   .folha th{background:#f2f2f2;font-weight:700}
   td.nm{background:#f2f2f2;font-weight:700}
   .folha td.bar{background:#000;color:#fff;font-weight:700;font-size:1.18em;height:calc(1.5em * var(--rh,1))}
-  .folha td.tit{font-weight:700;font-size:1.3em;border-bottom:none;height:calc(1.5em * var(--rh,1))}
-  .folha td.dt{font-size:1.12em;border-top:none;height:calc(1.5em * var(--rh,1))}
+  .folha td.tit{font-weight:700;font-size:1.65em;border-bottom:none;height:calc(1.45em * var(--rh,1));letter-spacing:.01em}
+  .folha td.dt{font-size:1.3em;border-top:none;height:calc(1.55em * var(--rh,1));color:#222}
+  .folha td.dt b{color:#000}
+  .folha td.nome b{text-decoration:underline;text-decoration-color:#00adee;text-underline-offset:.15em}
+  .faixa{display:flex;height:9px}
+  /* na imagem: linhas simples (sem linha dupla) */
+  .folha.x table{border-collapse:separate;border-spacing:0;border-top:1px solid #000;border-left:1px solid #000}
+  .folha.x td,.folha.x th{border-width:0 1px 1px 0}
+  .faixa i{flex:1}
   td.obs{vertical-align:top}
   td.ed{cursor:pointer}
   td.ed:active{background:#dbe8ff}
@@ -44,6 +51,9 @@
   .ov.show{display:flex}
   .sh{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
   .sh h3{margin:0 0 10px;text-align:center;font-size:16px}
+  .nmrow{display:flex;gap:8px}
+  .nmrow .opt{flex:1}
+  .nmdel{flex:none;width:52px;margin-bottom:8px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:18px;color:#c00}
   .opt{display:block;width:100%;margin-bottom:8px;padding:14px;font-size:17px;font-weight:700;border-radius:10px;border:none}
   .sh textarea,.sh input[type=text]{width:100%;font:16px system-ui,sans-serif;padding:10px;border:1px solid #bbb;border-radius:9px;min-height:110px;resize:vertical}
   .sh input.num{min-height:auto}
@@ -68,7 +78,7 @@
 <div class="ctl">
   <button class="b" id="bZoom" onclick="trocarZoom()">🔍 Ampliar</button>
   <button class="b" onclick="limpar()">Limpar</button>
-  <button class="b p" onclick="abrirExportar()">📤 Exportar</button>
+  <button class="b p" onclick="abrirExportar()">📤 Compartilhar</button>
 </div>
 
 <!-- seletor OK / NOK -->
@@ -97,13 +107,24 @@
   </div>
 </div>
 
-<!-- exportar -->
+<!-- compartilhar -->
 <div class="ov" id="ovEx" onclick="if(event.target===this)fechar()">
   <div class="sh">
-    <h3>Exportar passagem</h3>
-    <button class="opt" style="background:#000;color:#fff" onclick="fechar();exportarImagem('enviar')">📷 Enviar imagem (WhatsApp…)</button>
-    <button class="opt" style="background:#e6e6e6" onclick="fechar();exportarImagem('salvar')">💾 Salvar imagem no celular</button>
-    <button class="opt" style="background:#fff;border:1px solid #bbb" onclick="fechar();compartilhar()">📝 Enviar como texto</button>
+    <h3>Compartilhar passagem</h3>
+    <button class="opt" style="background:#25d366;color:#fff" onclick="fechar();exportarImagem('whats')">Enviar no WhatsApp</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();exportarImagem('galeria')">Salvar na galeria</button>
+  </div>
+</div>
+
+<!-- elaborado por -->
+<div class="ov" id="ovNm" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3>Elaborado por</h3>
+    <div id="nmLista"></div>
+    <div class="row">
+      <input id="nmNovo" type="text" placeholder="Adicionar nome" style="min-height:auto;flex:1">
+      <button class="b p" style="flex:none;padding:12px 18px" onclick="addNome()">Adicionar</button>
+    </div>
   </div>
 </div>
 <div id="exp"></div>
@@ -142,6 +163,28 @@ const PADRAO = {
 };
 Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; });
 
+/* ===== ELABORADO POR ===== */
+const NOME_PADRAO = 'Ahmed';
+let nomes = [NOME_PADRAO];
+try { const n = JSON.parse(localStorage.getItem('passagemNomes')); if (Array.isArray(n) && n.length) nomes = n; } catch (e) {}
+if (!nomes.includes(NOME_PADRAO)) nomes.unshift(NOME_PADRAO);
+const salvarNomes = () => { try { localStorage.setItem('passagemNomes', JSON.stringify(nomes)); } catch (e) {} };
+function abrirNomes() {
+  const atualN = dados._nome || NOME_PADRAO;
+  document.getElementById('nmLista').innerHTML = nomes.map((n, i) =>
+    `<div class="nmrow"><button class="opt" style="${n === atualN ? 'background:#000;color:#fff' : 'background:#f0f0f0'}" onclick="escolherNome(${i})">${esc(n)}</button>` +
+    (n === NOME_PADRAO ? '' : `<button class="nmdel" onclick="apagarNome(${i})">✕</button>`) + `</div>`).join('');
+  document.getElementById('nmNovo').value = '';
+  document.getElementById('ovNm').classList.add('show');
+}
+function escolherNome(i) { if (nomes[i] === NOME_PADRAO) delete dados._nome; else dados._nome = nomes[i]; salvarDados(); fechar(); montar(); }
+function addNome() {
+  const n = document.getElementById('nmNovo').value.trim(); if (!n) return;
+  if (!nomes.includes(n)) { nomes.push(n); salvarNomes(); }
+  escolherNome(nomes.indexOf(n));
+}
+function apagarNome(i) { if (dados._nome === nomes[i]) delete dados._nome; nomes.splice(i, 1); salvarNomes(); salvarDados(); abrirNomes(); montar(); }
+
 /* ===== CÉLULAS ===== */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clsSt = v => v === 'OK' ? 'OK' : v === 'NOK' ? 'NOK' : v === 'ATENÇÃO' ? 'ATENCAO' : '';
@@ -161,7 +204,12 @@ const cols = w => { const t = w.reduce((a, b) => a + b, 0); return `<colgroup>${
 function montar() {
   LISTA.length = 0;
   const t = turnoAtual();
-  let h = `<table><tr><td class="tit">Passagem Turma ${t.turma}</td></tr><tr><td class="dt">Data: ${t.dataTxt}</td></tr></table>`;
+  const nome = dados._nome || NOME_PADRAO;
+  let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
+    <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem Turma ${t.turma}</td></tr>
+    <tr><td class="dt" style="border-right:none">Data: <b>${t.dataTxt}</b></td>
+    <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.noite ? 'Noite · 18h às 06h' : 'Dia · 06h às 18h'}</b></td>
+    <td class="dt ed nome" style="border-left:none" data-k="nome" data-t="Elaborado por">Elaborado por: <b>${esc(nome)}</b></td></tr></table>`;
 
   // MOAGEM
   const MO = ['Manipulador','Esteira 1','Esteira 2','Triturador','Esteira 3','Linha 1','Linha 2','Silo','Staff'];
@@ -236,6 +284,7 @@ let atual = null;
 document.getElementById('sheet').addEventListener('click', e => {
   const td = e.target.closest('td.ed'); if (!td) return;
   atual = td;
+  if (td.dataset.k === 'nome') { abrirNomes(); return; }
   if (td.dataset.k === 'st') {
     document.getElementById('stTit').textContent = td.dataset.t;
     document.getElementById('ovSt').classList.add('show');
@@ -270,6 +319,7 @@ function verificarTurno() {
 function limpar(direto) {
   if (!direto && !confirm('Limpar a folha? (Modelos, clientes e cores continuam)')) return;
   Object.keys(dados).forEach(k => { if (k[0] !== '_' && !FIXOS.test(k)) delete dados[k]; });
+  delete dados._nome;
   marcar(); montar(); toast('Folha limpa');
 }
 
@@ -320,39 +370,46 @@ async function compartilhar() {
 function abrirExportar() { document.getElementById('ovEx').classList.add('show'); }
 async function gerarImagem() {
   const box = document.getElementById('exp');
-  box.innerHTML = '<div id="sheetExp" class="folha" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:1px solid #000;border-bottom:none;background:#fff">' +
+  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:none;background:#fff">' +
     document.getElementById('sheet').innerHTML + '</div>';
   const el = document.getElementById('sheetExp');
-  const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: '#ffffff', logging: false });
+  // alta resolução: o lado maior fica com ~4000 pixels (limite do WhatsApp em HD)
+  const esc2 = Math.min(3, 4000 / Math.max(el.offsetWidth, el.offsetHeight));
+  const canvas = await html2canvas(el, { scale: esc2, backgroundColor: '#ffffff', logging: false });
   box.innerHTML = '';
   return canvas.toDataURL('image/png');
 }
 function nomeArquivo() { const t = turnoAtual(); return `Passagem_Turma_${t.turma}_${t.dataTxt.replace(/\//g, '-')}.png`; }
 async function exportarImagem(modo) {
   toast('Gerando imagem…');
+  await new Promise(r => setTimeout(r, 60));
   let url;
   try { url = await gerarImagem(); } catch (e) { toast('Não consegui gerar a imagem'); return; }
   const base64 = url.split(',')[1], nome = nomeArquivo();
   const P = window.Capacitor && window.Capacitor.Plugins;
+  // APK novo: envia direto para o WhatsApp / grava na galeria
+  if (P && P.Passagem) {
+    try {
+      if (modo === 'whats') await P.Passagem.whatsapp({ data: base64, name: nome });
+      else { await P.Passagem.galeria({ data: base64, name: nome }); toast('Salvo na galeria › Passagem de Turno'); }
+    } catch (e) { toast('Erro: ' + (e && e.message ? e.message : e)); }
+    return;
+  }
+  // APK antigo: usa o menu do Android
   if (P && P.Filesystem) {
     try {
-      if (modo === 'salvar') {
+      if (modo === 'galeria') {
         await P.Filesystem.writeFile({ path: 'Passagem de Turno/' + nome, data: base64, directory: 'DOCUMENTS', recursive: true });
         toast('Salvo em Documentos › Passagem de Turno'); return;
       }
       const r = await P.Filesystem.writeFile({ path: nome, data: base64, directory: 'CACHE' });
       await P.Share.share({ title: nome, files: [r.uri], dialogTitle: 'Enviar passagem' });
-    } catch (e) {
-      if (modo === 'salvar') {   // se não deixar salvar, abre o compartilhar (dá para escolher "Salvar")
-        try { const r = await P.Filesystem.writeFile({ path: nome, data: base64, directory: 'CACHE' });
-              await P.Share.share({ title: nome, files: [r.uri] }); } catch (e2) {}
-      }
-    }
+    } catch (e) {}
     return;
   }
   // navegador
   const blob = await (await fetch(url)).blob(), file = new File([blob], nome, { type: 'image/png' });
-  if (modo === 'enviar' && navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (modo === 'whats' && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = url; a.download = nome; a.click();

@@ -12,6 +12,7 @@ on:
       - capacitor.config.json
       - montar.js
       - recursos/**
+      - nativo/**
       - assinatura/**
       - .github/workflows/gerar-apk.yml
 
