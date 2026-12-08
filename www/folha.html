@@ -116,14 +116,14 @@
   </div>
 </div>
 
-<!-- elaborado por -->
-<div class="ov" id="ovNm" onclick="if(event.target===this)fechar()">
-  <div class="sh">
-    <h3>Elaborado por</h3>
-    <div id="nmLista"></div>
+<!-- lista de escolha (Elaborado por / Cliente) -->
+<div class="ov" id="ovLs" onclick="if(event.target===this)fechar()">
+  <div class="sh" style="max-height:85vh;overflow:auto">
+    <h3 id="lsTit">Escolha</h3>
+    <div id="lsItens"></div>
     <div class="row">
-      <input id="nmNovo" type="text" placeholder="Adicionar nome" style="min-height:auto;flex:1">
-      <button class="b p" style="flex:none;padding:12px 18px" onclick="addNome()">Adicionar</button>
+      <input id="lsNovo" type="text" placeholder="Adicionar" style="min-height:auto;flex:1">
+      <button class="b p" style="flex:none;padding:12px 18px" onclick="addItem()">Adicionar</button>
     </div>
   </div>
 </div>
@@ -163,27 +163,42 @@ const PADRAO = {
 };
 Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; });
 
-/* ===== ELABORADO POR ===== */
-const NOME_PADRAO = 'Ahmed';
-let nomes = [NOME_PADRAO];
-try { const n = JSON.parse(localStorage.getItem('passagemNomes')); if (Array.isArray(n) && n.length) nomes = n; } catch (e) {}
-if (!nomes.includes(NOME_PADRAO)) nomes.unshift(NOME_PADRAO);
-const salvarNomes = () => { try { localStorage.setItem('passagemNomes', JSON.stringify(nomes)); } catch (e) {} };
-function abrirNomes() {
-  const atualN = dados._nome || NOME_PADRAO;
-  document.getElementById('nmLista').innerHTML = nomes.map((n, i) =>
-    `<div class="nmrow"><button class="opt" style="${n === atualN ? 'background:#000;color:#fff' : 'background:#f0f0f0'}" onclick="escolherNome(${i})">${esc(n)}</button>` +
-    (n === NOME_PADRAO ? '' : `<button class="nmdel" onclick="apagarNome(${i})">✕</button>`) + `</div>`).join('');
-  document.getElementById('nmNovo').value = '';
-  document.getElementById('ovNm').classList.add('show');
+/* ===== LISTAS DE ESCOLHA (Elaborado por / Cliente) ===== */
+const NOME_PADRAO = 'Ahamed';
+const LISTAS = {
+  nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: [NOME_PADRAO] },
+  cli:  { tit: 'Cliente', key: 'passagemClientes', padrao: ['SYNGENTA', 'ALBAUGH', 'FMC'], maiusc: true, vazio: true },
+};
+if (dados._nome === 'Ahmed') delete dados._nome;
+function itens(t) {
+  let a = [];
+  try { a = JSON.parse(localStorage.getItem(LISTAS[t].key)) || []; } catch (e) {}
+  a = a.filter(n => n && n !== 'Ahmed');
+  LISTAS[t].padrao.slice().reverse().forEach(p => { if (!a.includes(p)) a.unshift(p); });
+  return a;
 }
-function escolherNome(i) { if (nomes[i] === NOME_PADRAO) delete dados._nome; else dados._nome = nomes[i]; salvarDados(); fechar(); montar(); }
-function addNome() {
-  const n = document.getElementById('nmNovo').value.trim(); if (!n) return;
-  if (!nomes.includes(n)) { nomes.push(n); salvarNomes(); }
-  escolherNome(nomes.indexOf(n));
+function gravarItens(t, a) { try { localStorage.setItem(LISTAS[t].key, JSON.stringify(a)); } catch (e) {} }
+let lista = null;   // { t, atual, cb }
+function abrirLista(t, atualV, cb) {
+  lista = { t, atual: atualV, cb };
+  const L = LISTAS[t], a = itens(t);
+  document.getElementById('lsTit').textContent = L.tit;
+  document.getElementById('lsItens').innerHTML = a.map((n, i) =>
+    `<div class="nmrow"><button class="opt" style="${n === atualV ? 'background:#000;color:#fff' : 'background:#f0f0f0'}" onclick="escolherItem(${i})">${esc(n)}</button>` +
+    (L.padrao.includes(n) ? '' : `<button class="nmdel" onclick="apagarItem(${i})">✕</button>`) + `</div>`).join('') +
+    (L.vazio ? `<button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="lista.cb('-');fechar()">Deixar sem cliente ( - )</button>` : '');
+  const inp = document.getElementById('lsNovo');
+  inp.value = ''; inp.placeholder = t === 'cli' ? 'Adicionar outro cliente' : 'Adicionar outro nome';
+  document.getElementById('ovLs').classList.add('show');
 }
-function apagarNome(i) { if (dados._nome === nomes[i]) delete dados._nome; nomes.splice(i, 1); salvarNomes(); salvarDados(); abrirNomes(); montar(); }
+function escolherItem(i) { const v = itens(lista.t)[i]; fechar(); lista.cb(v); }
+function addItem() {
+  let n = document.getElementById('lsNovo').value.trim(); if (!n) return;
+  if (LISTAS[lista.t].maiusc) n = n.toUpperCase();
+  const a = itens(lista.t); if (!a.includes(n)) { a.push(n); gravarItens(lista.t, a); }
+  fechar(); lista.cb(n);
+}
+function apagarItem(i) { const a = itens(lista.t); a.splice(i, 1); gravarItens(lista.t, a); abrirLista(lista.t, lista.atual, lista.cb); }
 
 /* ===== CÉLULAS ===== */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -267,7 +282,7 @@ function montar() {
     h += `<table>${cols([125,192,98,875])}${bar(nome,4)}
       <tr><th>Máquina</th><th>Descrição do modelo</th><th>Cliente</th><th>Informações</th></tr>`;
     for (let i = 1; i <= 2; i++) { const m = nome + ' Máq. ' + i;
-      h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome)}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome)}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
+      h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome)}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome, '', 'cli')}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
     h += `</table>`;
   });
 
@@ -284,7 +299,15 @@ let atual = null;
 document.getElementById('sheet').addEventListener('click', e => {
   const td = e.target.closest('td.ed'); if (!td) return;
   atual = td;
-  if (td.dataset.k === 'nome') { abrirNomes(); return; }
+  if (td.dataset.k === 'nome') {
+    abrirLista('nome', dados._nome || NOME_PADRAO, v => { if (v === NOME_PADRAO) delete dados._nome; else dados._nome = v; salvarDados(); montar(); });
+    return;
+  }
+  if (td.dataset.k === 'cli') {
+    const id = td.dataset.id;
+    abrirLista('cli', val(id), v => { dados[id] = v; marcar(); montar(); });
+    return;
+  }
   if (td.dataset.k === 'st') {
     document.getElementById('stTit').textContent = td.dataset.t;
     document.getElementById('ovSt').classList.add('show');
