@@ -167,7 +167,11 @@ Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; })
 const NOME_PADRAO = 'Ahamed';
 const LISTAS = {
   nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: [NOME_PADRAO] },
-  cli:  { tit: 'Cliente', key: 'passagemClientes', padrao: ['SYNGENTA', 'ALBAUGH', 'FMC'], maiusc: true, vazio: true },
+  cli:  { tit: 'Cliente', key: 'passagemClientes', padrao: ['SYNGENTA', 'ALBAUGH', 'FMC'], maiusc: true, vazio: true, add: 'Adicionar outro cliente' },
+  cor:  { tit: 'Cor', key: 'passagemCores', padrao: ['Cinza', 'Natural', 'Branco'], vazio: true, add: 'Adicionar outra cor' },
+  minj: { tit: 'Modelo – Injeção', key: 'passagemModInj', padrao: ['63 mm 12 cavidades', '45 mm 12 cavidades', '63 mm 4 cavidades'], vazio: true, add: 'Adicionar outro modelo' },
+  mins: { tit: 'Modelo – Inserção', key: 'passagemModIns', padrao: ['45 mm colada', '63 mm colada'], vazio: true, add: 'Adicionar outro modelo' },
+  mgra: { tit: 'Modelo – Gravação', key: 'passagemModGrav', padrao: ['63 mm FMC QR-CODE'], vazio: true, add: 'Adicionar outro modelo' },
 };
 if (dados._nome === 'Ahmed') delete dados._nome;
 function itens(t) {
@@ -186,9 +190,9 @@ function abrirLista(t, atualV, cb) {
   document.getElementById('lsItens').innerHTML = a.map((n, i) =>
     `<div class="nmrow"><button class="opt" style="${n === atualV ? 'background:#000;color:#fff' : 'background:#f0f0f0'}" onclick="escolherItem(${i})">${esc(n)}</button>` +
     (L.padrao.includes(n) ? '' : `<button class="nmdel" onclick="apagarItem(${i})">✕</button>`) + `</div>`).join('') +
-    (L.vazio ? `<button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="lista.cb('-');fechar()">Deixar sem cliente ( - )</button>` : '');
+    (L.vazio ? `<button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="lista.cb('-');fechar()">Deixar em branco ( - )</button>` : '');
   const inp = document.getElementById('lsNovo');
-  inp.value = ''; inp.placeholder = t === 'cli' ? 'Adicionar outro cliente' : 'Adicionar outro nome';
+  inp.value = ''; inp.placeholder = L.add || 'Adicionar outro nome';
   document.getElementById('ovLs').classList.add('show');
 }
 function escolherItem(i) { const v = itens(lista.t)[i]; fechar(); lista.cb(v); }
@@ -258,7 +262,7 @@ function montar() {
     <tr><th>Máquina</th><th>kg/h</th><th>Cor</th><th>Fragrância</th><th>% ADT</th><th>Degasagem</th><th>Informações</th></tr>`;
   for (let i = 1; i <= 6; i++) {
     const s = 'Extrusão', m = 'Máquina ' + i;
-    h += `<tr><td style="font-weight:700">${i}</td>${tx(`x.${i}.kgh`, m + ' – kg/h', s, '', 'num')}${tx(`x.${i}.cor`, m + ' – Cor', s)}
+    h += `<tr><td style="font-weight:700">${i}</td>${tx(`x.${i}.kgh`, m + ' – kg/h', s, '', 'num')}${tx(`x.${i}.cor`, m + ' – Cor', s, '', 'ls:cor')}
       ${tx(`x.${i}.frag`, m + ' – Fragrância', s)}${tx(`x.${i}.adt`, m + ' – % ADT', s, '', 'num')}${st(`x.${i}.deg`, m + ' – Degasagem', s)}
       ${tx(`x.${i}.info`, m + ' – Informações', s)}</tr>`;
   }
@@ -274,7 +278,7 @@ function montar() {
   h += `<table>${cols([125,192,98,875])}${bar('Injeção',4)}
     <tr><th>Máquina</th><th>Descrição do modelo</th><th>Ciclo (s)</th><th>Informações</th></tr>`;
   for (let i = 1; i <= 4; i++) { const m = 'Injeção Máq. ' + i;
-    h += `<tr><td style="font-weight:700">${i}</td>${tx(`i.${i}.modelo`, m + ' – Modelo', 'Injeção')}${tx(`i.${i}.ciclo`, m + ' – Ciclo (s)', 'Injeção', '', 'num')}${tx(`i.${i}.info`, m + ' – Informações', 'Injeção')}</tr>`; }
+    h += `<tr><td style="font-weight:700">${i}</td>${tx(`i.${i}.modelo`, m + ' – Modelo', 'Injeção', '', 'ls:minj')}${tx(`i.${i}.ciclo`, m + ' – Ciclo (s)', 'Injeção', '', 'num')}${tx(`i.${i}.info`, m + ' – Informações', 'Injeção')}</tr>`; }
   h += `</table>`;
 
   // INSERÇÃO e GRAVAÇÃO
@@ -282,7 +286,7 @@ function montar() {
     h += `<table>${cols([125,192,98,875])}${bar(nome,4)}
       <tr><th>Máquina</th><th>Descrição do modelo</th><th>Cliente</th><th>Informações</th></tr>`;
     for (let i = 1; i <= 2; i++) { const m = nome + ' Máq. ' + i;
-      h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome)}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome, '', 'cli')}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
+      h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome, '', p === 'n' ? 'ls:mins' : 'ls:mgra')}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome, '', 'ls:cli')}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
     h += `</table>`;
   });
 
@@ -303,9 +307,9 @@ document.getElementById('sheet').addEventListener('click', e => {
     abrirLista('nome', dados._nome || NOME_PADRAO, v => { if (v === NOME_PADRAO) delete dados._nome; else dados._nome = v; salvarDados(); montar(); });
     return;
   }
-  if (td.dataset.k === 'cli') {
+  if (td.dataset.k.startsWith('ls:')) {
     const id = td.dataset.id;
-    abrirLista('cli', val(id), v => { dados[id] = v; marcar(); montar(); });
+    abrirLista(td.dataset.k.slice(3), val(id), v => { dados[id] = v; marcar(); montar(); });
     return;
   }
   if (td.dataset.k === 'st') {
