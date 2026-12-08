@@ -42,6 +42,9 @@
   /* controles (fora da folha) */
   .ctl{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));
        background:#fff;border-top:1px solid #ccc;z-index:20;font-family:system-ui,sans-serif}
+  .ctl{flex-wrap:wrap}
+  #versao{flex-basis:100%;text-align:center;font:11px system-ui,sans-serif;color:#999;margin:-4px 0 -2px}
+  html.travado,html.travado body{overflow:hidden;height:100%;overscroll-behavior:none;touch-action:manipulation}
   .b{flex:1;padding:12px 6px;border-radius:9px;border:none;font-size:14px;font-weight:700;background:#e6e6e6;color:#000}
   .b.p{background:#000;color:#fff}
   .aviso{display:none;position:fixed;top:8px;left:8px;right:8px;z-index:30;background:#fff3cd;border:1px solid #d9b84a;border-radius:10px;
@@ -68,7 +71,6 @@
 <body>
 
 <div id="wrap"><div id="caixa"><div id="sheet" class="folha"></div></div></div>
-<div id="versao" style="text-align:center;font:12px system-ui,sans-serif;color:#888;padding:6px 0 2px"></div>
 
 <div class="aviso" id="aviso">
   <b>Começou um turno novo.</b> A folha ainda está com os dados da passagem anterior.
@@ -77,6 +79,7 @@
 </div>
 
 <div class="ctl">
+  <div id="versao"></div>
   <button class="b" id="bZoom" onclick="trocarZoom()">🔍 Ampliar</button>
   <button class="b" onclick="limpar()">Limpar</button>
   <button class="b p" onclick="abrirExportar()">📤 Compartilhar</button>
@@ -134,7 +137,7 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = '08/12 18:58';
+const VERSAO = '08/12 19:02';
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -359,20 +362,25 @@ let ampliado = false;
 function ajustar() {
   const sh = document.getElementById('sheet'), cx = document.getElementById('caixa');
   const larg = document.documentElement.clientWidth;
-  const k = larg / 1292 * (ampliado ? 2.2 : 1);
-  // estica as linhas para a folha ocupar a tela toda (sem sobrar espaço embaixo)
+  let k = larg / 1292 * (ampliado ? 2.2 : 1);
+  document.documentElement.classList.toggle('travado', !ampliado);   // sem ampliar: tela parada, sem deslizar
   sh.style.setProperty('--rh', 1);
   if (!ampliado) {
-    const livre = (window.innerHeight - document.querySelector('.ctl').offsetHeight - 2) / k;
-    for (let i = 0; i < 3; i++) {
+    // estica as linhas para a folha ocupar exatamente a tela (até os botões)
+    const livrePx = window.innerHeight - document.querySelector('.ctl').offsetHeight - 2;
+    for (let i = 0; i < 4; i++) {
       const alt = sh.offsetHeight, rh = parseFloat(sh.style.getPropertyValue('--rh')) || 1;
-      if (Math.abs(livre - alt) < 2) break;
-      sh.style.setProperty('--rh', Math.min(3, Math.max(1, rh * livre / alt)).toFixed(4));
+      const alvo = livrePx / k;
+      if (Math.abs(alvo - alt) < 1) break;
+      sh.style.setProperty('--rh', Math.min(3, Math.max(1, rh * alvo / alt)).toFixed(4));
     }
+    // se ainda não couber (tela baixa / celular deitado), diminui até caber
+    if (sh.offsetHeight * k > livrePx) k = livrePx / sh.offsetHeight;
+    window.scrollTo(0, 0);
   }
   sh.style.transform = `scale(${k})`;
   cx.style.width = (1290 * k + 2) + 'px';
-  cx.style.height = (sh.offsetHeight * k + 1) + 'px';
+  cx.style.height = (sh.offsetHeight * k) + 'px';
   document.getElementById('bZoom').textContent = ampliado ? '🔍 Diminuir' : '🔍 Ampliar';
 }
 function trocarZoom() { ampliado = !ampliado; ajustar(); }
@@ -448,8 +456,8 @@ async function exportarImagem(modo) {
 
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
 
-montar(); ajustar();
 document.getElementById('versao').textContent = 'Versão da folha: ' + VERSAO;
+montar(); ajustar();
 try {
   const vista = localStorage.getItem('versaoVista');
   if (vista && vista !== VERSAO) setTimeout(() => toast('✓ Folha atualizada (versão ' + VERSAO + ')'), 400);
