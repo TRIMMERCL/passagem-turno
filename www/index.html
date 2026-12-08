@@ -10,19 +10,31 @@
 <div>Carregando passagem…</div>
 <script>
 /* Atualizacao automatica:
-   ao abrir, o app busca a folha mais nova no GitHub (arquivo www/folha.html).
-   Sem internet, usa a ultima que baixou; se nunca baixou, usa a que veio no APK.
-   Os dados preenchidos ficam salvos no celular e nao sao apagados. */
+   1) pergunta ao GitHub qual e a versao (commit) mais nova;
+   2) baixa a folha exatamente dessa versao (sem esperar cache);
+   3) sem internet, usa a ultima que baixou; se nunca baixou, a que veio no APK.
+   Os dados preenchidos ficam no celular e nao sao apagados. */
 (async function () {
-  const ONLINE = 'https://raw.githubusercontent.com/TRIMMERCL/passagem-turno/main/www/folha.html';
+  const REPO = 'TRIMMERCL/passagem-turno';
   const ok = t => t && t.includes('id="sheet"') && t.includes('</html>');
-  let html = null;
+  const pega = async (url, opt = {}) => {
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 6000);
+    try { return await fetch(url, Object.assign({ cache: 'no-store', signal: c.signal }, opt)); } finally { clearTimeout(tm); }
+  };
+  let html = null, sha = null, guardado = null, shaGuardado = null;
+  try { guardado = localStorage.getItem('codigoFolha'); shaGuardado = localStorage.getItem('shaFolha'); } catch (e) {}
   try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(ONLINE + '?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
-    if (r.ok) { const t = await r.text(); if (ok(t)) { html = t; try { localStorage.setItem('codigoFolha', t); } catch (e) {} } }
+    const r = await pega(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: 'application/vnd.github.sha' } });
+    if (r.ok) { const t = (await r.text()).trim(); if (/^[0-9a-f]{40}$/.test(t)) sha = t; }
   } catch (e) {}
-  if (!html) { try { const t = localStorage.getItem('codigoFolha'); if (ok(t)) html = t; } catch (e) {} }
+  if (sha && sha === shaGuardado && ok(guardado)) html = guardado;
+  if (!html) {
+    try {
+      const r = await pega(`https://raw.githubusercontent.com/${REPO}/${sha || 'main'}/www/folha.html?t=${Date.now()}`);
+      if (r.ok) { const t = await r.text(); if (ok(t)) { html = t; try { localStorage.setItem('codigoFolha', t); if (sha) localStorage.setItem('shaFolha', sha); } catch (e) {} } }
+    } catch (e) {}
+  }
+  if (!html && ok(guardado)) html = guardado;
   if (!html) html = await (await fetch('folha.html')).text();
   document.open(); document.write(html); document.close();
 })();

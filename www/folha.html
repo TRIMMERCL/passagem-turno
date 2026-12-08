@@ -444,7 +444,30 @@ montar(); ajustar();
 const _montar = montar; montar = function () { _montar(); ajustar(); };
 let ultimaChave = turnoAtual().chave;
 setInterval(() => { if (turnoAtual().chave !== ultimaChave) { ultimaChave = turnoAtual().chave; montar(); } }, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) montar(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { montar(); checarAtualizacao(); } });
+
+/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, vê se tem folha nova no GitHub ===== */
+let ultimaChecagem = 0;
+async function checarAtualizacao() {
+  if (!window.Capacitor || Date.now() - ultimaChecagem < 20000) return;
+  ultimaChecagem = Date.now();
+  try {
+    const REPO = 'TRIMMERCL/passagem-turno';
+    const c = await fetch(`https://api.github.com/repos/${REPO}/commits/main`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.sha' } });
+    if (!c.ok) return;
+    const sha = (await c.text()).trim();
+    if (!/^[0-9a-f]{40}$/.test(sha) || localStorage.getItem('shaFolha') === sha) return;
+    const marca = 'recarregou_' + sha;
+    if (sessionStorage.getItem(marca)) return;
+    const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/www/folha.html`, { cache: 'no-store' });
+    const t = r.ok ? await r.text() : '';
+    if (!t.includes('id="sheet"')) return;
+    localStorage.setItem('codigoFolha', t); localStorage.setItem('shaFolha', sha);
+    sessionStorage.setItem(marca, '1');
+    location.reload();
+  } catch (e) {}
+}
+setTimeout(checarAtualizacao, 1500);
 </script>
 </body>
 </html>
