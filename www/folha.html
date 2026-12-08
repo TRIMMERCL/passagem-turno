@@ -68,6 +68,7 @@
 <body>
 
 <div id="wrap"><div id="caixa"><div id="sheet" class="folha"></div></div></div>
+<div id="versao" style="text-align:center;font:12px system-ui,sans-serif;color:#888;padding:6px 0 2px"></div>
 
 <div class="aviso" id="aviso">
   <b>Começou um turno novo.</b> A folha ainda está com os dados da passagem anterior.
@@ -132,6 +133,9 @@
 <script src="html2canvas.min.js"></script>
 
 <script>
+/* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
+const VERSAO = '08/12 18:58';
+
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
    08/12/2026 = 1º dia da turma C (noite D). Ciclo: C/D, C/D, A/B, A/B...
@@ -445,6 +449,12 @@ async function exportarImagem(modo) {
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
 
 montar(); ajustar();
+document.getElementById('versao').textContent = 'Versão da folha: ' + VERSAO;
+try {
+  const vista = localStorage.getItem('versaoVista');
+  if (vista && vista !== VERSAO) setTimeout(() => toast('✓ Folha atualizada (versão ' + VERSAO + ')'), 400);
+  localStorage.setItem('versaoVista', VERSAO);
+} catch (e) {}
 const _montar = montar; montar = function () { _montar(); ajustar(); };
 let ultimaChave = turnoAtual().chave;
 setInterval(() => { if (turnoAtual().chave !== ultimaChave) { ultimaChave = turnoAtual().chave; montar(); } }, 30000);
