@@ -1,0 +1,12 @@
+{
+  "name": "passagem-turno",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/cli": "latest",
+    "@capacitor/share": "latest",
+    "@capacitor/filesystem": "latest"
+  }
+}

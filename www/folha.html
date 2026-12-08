@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta name="theme-color" content="#000000">
+<title>Passagem de Turno</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:#fff}
+  body{overflow-x:hidden;font-family:Calibri,Carlito,Roboto,"Segoe UI",Arial,sans-serif;color:#000;padding-bottom:76px}
+  #wrap{overflow:auto;width:100%}
+  #caixa{position:relative;overflow:hidden;margin:0 auto}
+  #sheet{position:absolute;left:0;top:0;transform-origin:0 0}
+  .folha{--fs:17px;font-size:var(--fs);width:1290px;border:var(--bw,1px) solid #000;border-bottom:none;background:#fff}
+  .folha table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .folha td,.folha th{border:var(--bw,1px) solid #000;font-size:1em;height:calc(1.55em * var(--rh,1));padding:0 .24em;text-align:center;vertical-align:middle;
+        white-space:pre-wrap;word-wrap:break-word;line-height:1.3;overflow:hidden}
+  .folha th{background:#f2f2f2;font-weight:700}
+  td.nm{background:#f2f2f2;font-weight:700}
+  .folha td.bar{background:#000;color:#fff;font-weight:700;font-size:1.18em;height:calc(1.5em * var(--rh,1))}
+  .folha td.tit{font-weight:700;font-size:1.3em;border-bottom:none;height:calc(1.5em * var(--rh,1))}
+  .folha td.dt{font-size:1.12em;border-top:none;height:calc(1.5em * var(--rh,1))}
+  td.obs{vertical-align:top}
+  td.ed{cursor:pointer}
+  td.ed:active{background:#dbe8ff}
+  td.red{color:#e00000;font-weight:700}
+  .OK{background:#c6efce !important;color:#006100}
+  .NOK{background:#ffc7ce !important;color:#9c0006}
+  .ATENCAO{background:#ffeb9c !important;color:#9c5700}
+  .folha td.grande{height:calc(3.5em * var(--rh,1))}
+  .folha td.alto{height:calc(2.9em * var(--rh,1))}
+  #exp{position:fixed;left:-20000px;top:0}
+
+  /* controles (fora da folha) */
+  .ctl{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));
+       background:#fff;border-top:1px solid #ccc;z-index:20;font-family:system-ui,sans-serif}
+  .b{flex:1;padding:12px 6px;border-radius:9px;border:none;font-size:14px;font-weight:700;background:#e6e6e6;color:#000}
+  .b.p{background:#000;color:#fff}
+  .aviso{display:none;position:fixed;top:8px;left:8px;right:8px;z-index:30;background:#fff3cd;border:1px solid #d9b84a;border-radius:10px;
+         padding:10px;font:14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .aviso .b{margin-top:8px;width:100%}
+  .ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:flex-end;font-family:system-ui,sans-serif}
+  .ov.show{display:flex}
+  .sh{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+  .sh h3{margin:0 0 10px;text-align:center;font-size:16px}
+  .opt{display:block;width:100%;margin-bottom:8px;padding:14px;font-size:17px;font-weight:700;border-radius:10px;border:none}
+  .sh textarea,.sh input[type=text]{width:100%;font:16px system-ui,sans-serif;padding:10px;border:1px solid #bbb;border-radius:9px;min-height:110px;resize:vertical}
+  .sh input.num{min-height:auto}
+  .sh .row{display:flex;gap:8px;margin-top:10px}
+  .sh label{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:#c00;font-weight:700}
+  .sh label input{width:22px;height:22px}
+  .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:20px;
+         font:14px system-ui,sans-serif;opacity:0;transition:opacity .3s;pointer-events:none;z-index:60}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div id="wrap"><div id="caixa"><div id="sheet" class="folha"></div></div></div>
+
+<div class="aviso" id="aviso">
+  <b>Começou um turno novo.</b> A folha ainda está com os dados da passagem anterior.
+  <button class="b p" onclick="limpar(true)">Começar passagem nova</button>
+  <button class="b" onclick="document.getElementById('aviso').style.display='none'">Agora não</button>
+</div>
+
+<div class="ctl">
+  <button class="b" id="bZoom" onclick="trocarZoom()">🔍 Ampliar</button>
+  <button class="b" onclick="limpar()">Limpar</button>
+  <button class="b p" onclick="abrirExportar()">📤 Exportar</button>
+</div>
+
+<!-- seletor OK / NOK -->
+<div class="ov" id="ovSt" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3 id="stTit">Selecione</h3>
+    <button class="opt OK" onclick="setSt('OK')">OK</button>
+    <button class="opt NOK" onclick="setSt('NOK')">NOK</button>
+    <button class="opt ATENCAO" onclick="setSt('ATENÇÃO')">ATENÇÃO</button>
+    <button class="opt" style="background:#fff;border:1px solid #bbb" onclick="setSt('N/A')">N/A</button>
+    <button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="setSt('')">Deixar em branco</button>
+  </div>
+</div>
+
+<!-- editor de texto -->
+<div class="ov" id="ovTx" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3 id="txTit">Editar</h3>
+    <textarea id="txArea"></textarea>
+    <input id="txNum" class="num" type="text" inputmode="decimal" style="display:none">
+    <label id="txRedL"><input type="checkbox" id="txRed"> Texto em vermelho (destaque)</label>
+    <div class="row">
+      <button class="b" onclick="fechar()">Cancelar</button>
+      <button class="b p" onclick="salvarTx()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- exportar -->
+<div class="ov" id="ovEx" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3>Exportar passagem</h3>
+    <button class="opt" style="background:#000;color:#fff" onclick="fechar();exportarImagem('enviar')">📷 Enviar imagem (WhatsApp…)</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();exportarImagem('salvar')">💾 Salvar imagem no celular</button>
+    <button class="opt" style="background:#fff;border:1px solid #bbb" onclick="fechar();compartilhar()">📝 Enviar como texto</button>
+  </div>
+</div>
+<div id="exp"></div>
+<div class="toast" id="toast"></div>
+<script src="html2canvas.min.js"></script>
+
+<script>
+/* ===== ESCALA 2x2 =====
+   Dia 06h–18h: A e C | Noite 18h–06h: B e D
+   08/12/2026 = 1º dia da turma C (noite D). Ciclo: C/D, C/D, A/B, A/B...
+   Das 00h às 06h conta como a noite do dia anterior. */
+const REF = new Date(2026, 11, 8);
+function turnoAtual(agora = new Date()) {
+  const h = agora.getHours();
+  const noite = h >= 18 || h < 6;
+  const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  if (h < 6) d.setDate(d.getDate() - 1);
+  const pos = ((Math.round((d - REF) / 86400000) % 4) + 4) % 4;
+  const turma = noite ? (pos < 2 ? 'D' : 'B') : (pos < 2 ? 'C' : 'A');
+  const dataTxt = d.toLocaleDateString('pt-BR');
+  return { turma, noite, dataTxt, chave: dataTxt + '-' + turma };
+}
+
+/* ===== DADOS ===== */
+const KEY = 'passagemTurno_v2';
+let dados = {};
+try { dados = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const salvarDados = () => { try { localStorage.setItem(KEY, JSON.stringify(dados)); } catch (e) {} };
+const val = id => dados[id] ?? '';
+const FIXOS = /\.(cor|modelo|cliente)$/;   // não apagam ao limpar
+const PADRAO = {
+  'x.1.cor':'Cinza','x.2.cor':'Natural','x.3.cor':'Cinza','x.4.cor':'Branco','x.5.cor':'Branco','x.6.cor':'Branco',
+  'i.1.modelo':'63 mm 12 cavidades','i.2.modelo':'45 mm 12 cavidades','i.3.modelo':'63 mm 12 cavidades','i.4.modelo':'63 mm 4 cavidades',
+  'n.1.modelo':'45 mm colada','n.1.cliente':'SYNGENTA','n.2.modelo':'63 mm colada','n.2.cliente':'ALBAUGH',
+  'g.1.modelo':'-','g.1.cliente':'-','g.2.modelo':'63 mm FMC QR-CODE','g.2.cliente':'FMC'
+};
+Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; });
+
+/* ===== CÉLULAS ===== */
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clsSt = v => v === 'OK' ? 'OK' : v === 'NOK' ? 'NOK' : v === 'ATENÇÃO' ? 'ATENCAO' : '';
+const LISTA = [];   // para o texto do compartilhar
+function reg(sec, nome, id) { LISTA.push({ sec, nome, id }); }
+function st(id, tit, sec, a = '') { reg(sec, tit, id); const v = val(id);
+  return `<td class="ed ${clsSt(v)}" data-id="${id}" data-k="st" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
+function tx(id, tit, sec, a = '', k = 'tx', c = '') { reg(sec, tit, id); const v = val(id);
+  let cl = c + (dados[id + '!r'] ? ' red' : '');
+  if (id === 'e.ph' && v) { const n = parseFloat(v.replace(',', '.')); cl += (n >= 6 && n <= 9) ? ' OK' : ' NOK'; }
+  return `<td class="ed ${cl}" data-id="${id}" data-k="${k}" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
+const nm = t => `<td class="nm">${t}</td>`;
+const bar = (t, n) => `<tr><td class="bar" colspan="${n}">${t}</td></tr>`;
+const cols = w => { const t = w.reduce((a, b) => a + b, 0); return `<colgroup>${w.map(x => `<col style="width:${(x / t * 100).toFixed(3)}%">`).join('')}</colgroup>`; };
+
+/* ===== MONTA A FOLHA (igual à planilha) ===== */
+function montar() {
+  LISTA.length = 0;
+  const t = turnoAtual();
+  let h = `<table><tr><td class="tit">Passagem Turma ${t.turma}</td></tr><tr><td class="dt">Data: ${t.dataTxt}</td></tr></table>`;
+
+  // MOAGEM
+  const MO = ['Manipulador','Esteira 1','Esteira 2','Triturador','Esteira 3','Linha 1','Linha 2','Silo','Staff'];
+  h += `<table>${cols([125,112,771,155,127])}${bar('Moagem',5)}
+    <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th colspan="2">Observações Gerais</th></tr>`;
+  MO.forEach((n, i) => {
+    h += `<tr>${nm(n)}${st(`m.${i}.st`, n, 'Moagem')}${tx(`m.${i}.info`, n + ' – Informações', 'Moagem')}`;
+    if (i === 0) h += tx('m.obs', 'Moagem – Observações Gerais', 'Moagem', 'colspan="2" rowspan="8"', 'tx', 'obs');
+    if (i === 8) h += `<th>Peças Moídas</th>` + tx('m.pecas', 'Peças Moídas', 'Moagem', '', 'num');
+    h += `</tr>`;
+  });
+  h += `</table>`;
+
+  // E.T.A.
+  const ET = ['Tanque 1','Separador 1','Separador 2','Equalizador','Floculador','Flotador','Prensa','Tanque Lodo','Tanque 2','Staff'];
+  h += `<table>${cols([125,112,771,155,127])}${bar('E.T.A.',5)}
+    <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th>Água</th>${st('e.agua','Água','E.T.A.')}</tr>`;
+  ET.forEach((n, i) => {
+    h += `<tr>${nm(n)}${st(`e.${i}.st`, n, 'E.T.A.')}${tx(`e.${i}.info`, n + ' – Informações', 'E.T.A.')}`;
+    if (i === 0) h += `<th>Vazão m<sup>3</sup></th>` + tx('e.vazao', 'Vazão m³', 'E.T.A.', '', 'num');
+    if (i === 1) h += `<th>PH</th>` + tx('e.ph', 'PH', 'E.T.A.', '', 'num');
+    if (i === 2) h += `<th>Moegas Liberadas</th>` + tx('e.moegas', 'Moegas Liberadas', 'E.T.A.', '', 'num');
+    if (i === 3) h += `<th colspan="2" style="background:#fff">Observações Gerais</th>`;
+    if (i === 4) h += tx('e.obs', 'E.T.A. – Observações Gerais', 'E.T.A.', 'colspan="2" rowspan="6"', 'tx', 'obs');
+    h += `</tr>`;
+  });
+  h += `</table>`;
+
+  // EXTRUSÃO
+  h += `<table>${cols([125,112,80,98,70,103,702])}${bar('Extrusão',7)}
+    <tr><th>Máquina</th><th>kg/h</th><th>Cor</th><th>Fragrância</th><th>% ADT</th><th>Degasagem</th><th>Informações</th></tr>`;
+  for (let i = 1; i <= 6; i++) {
+    const s = 'Extrusão', m = 'Máquina ' + i;
+    h += `<tr><td style="font-weight:700">${i}</td>${tx(`x.${i}.kgh`, m + ' – kg/h', s, '', 'num')}${tx(`x.${i}.cor`, m + ' – Cor', s)}
+      ${tx(`x.${i}.frag`, m + ' – Fragrância', s)}${tx(`x.${i}.adt`, m + ' – % ADT', s, '', 'num')}${st(`x.${i}.deg`, m + ' – Degasagem', s)}
+      ${tx(`x.${i}.info`, m + ' – Informações', s)}</tr>`;
+  }
+  h += `<tr>${nm('Staff')}${st('x.staff', 'Staff', 'Extrusão', 'colspan="5"')}${tx('x.staffinfo', 'Staff – Informações', 'Extrusão')}</tr></table>`;
+
+  // FORNO
+  h += `<table>${cols([125,112,1053])}${bar('',3)}
+    <tr><th>Start Forno</th>${st('f.start', 'Start Forno', 'Forno')}<th>Informações</th></tr>
+    <tr><th colspan="2">Total Telas Limpas</th>${tx('f.info', 'Forno – Informações', 'Forno', 'rowspan="2"')}</tr>
+    <tr>${tx('f.telas', 'Total Telas Limpas', 'Forno', 'colspan="2"', 'num', 'alto')}</tr></table>`;
+
+  // INJEÇÃO
+  h += `<table>${cols([125,192,98,875])}${bar('Injeção',4)}
+    <tr><th>Máquina</th><th>Descrição do modelo</th><th>Ciclo (s)</th><th>Informações</th></tr>`;
+  for (let i = 1; i <= 4; i++) { const m = 'Injeção Máq. ' + i;
+    h += `<tr><td style="font-weight:700">${i}</td>${tx(`i.${i}.modelo`, m + ' – Modelo', 'Injeção')}${tx(`i.${i}.ciclo`, m + ' – Ciclo (s)', 'Injeção', '', 'num')}${tx(`i.${i}.info`, m + ' – Informações', 'Injeção')}</tr>`; }
+  h += `</table>`;
+
+  // INSERÇÃO e GRAVAÇÃO
+  [['n','Inserção'],['g','Gravação']].forEach(([p, nome]) => {
+    h += `<table>${cols([125,192,98,875])}${bar(nome,4)}
+      <tr><th>Máquina</th><th>Descrição do modelo</th><th>Cliente</th><th>Informações</th></tr>`;
+    for (let i = 1; i <= 2; i++) { const m = nome + ' Máq. ' + i;
+      h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome)}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome)}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
+    h += `</table>`;
+  });
+
+  // OBSERVAÇÕES
+  h += `<table>${bar('Observações Gerais (Resinas)',1)}<tr>${tx('o.resinas','Observações Gerais (Resinas)','Resinas','','tx','grande')}</tr>
+    ${bar('Observações Gerais (Tampas)',1)}<tr>${tx('o.tampas','Observações Gerais (Tampas)','Tampas','','tx','grande')}</tr></table>`;
+
+  document.getElementById('sheet').innerHTML = h;
+  verificarTurno();
+}
+
+/* ===== TOQUE NAS CÉLULAS ===== */
+let atual = null;
+document.getElementById('sheet').addEventListener('click', e => {
+  const td = e.target.closest('td.ed'); if (!td) return;
+  atual = td;
+  if (td.dataset.k === 'st') {
+    document.getElementById('stTit').textContent = td.dataset.t;
+    document.getElementById('ovSt').classList.add('show');
+  } else {
+    const num = td.dataset.k === 'num', id = td.dataset.id;
+    const area = document.getElementById('txArea'), inp = document.getElementById('txNum');
+    document.getElementById('txTit').textContent = td.dataset.t;
+    area.style.display = num ? 'none' : ''; inp.style.display = num ? '' : 'none';
+    document.getElementById('txRedL').style.display = num ? 'none' : '';
+    document.getElementById('txRed').checked = !!dados[id + '!r'];
+    const el = num ? inp : area; el.value = val(id);
+    document.getElementById('ovTx').classList.add('show');
+    setTimeout(() => el.focus(), 50);
+  }
+});
+function fechar() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); }
+function setSt(v) { dados[atual.dataset.id] = v; marcar(); fechar(); montar(); }
+function salvarTx() {
+  const id = atual.dataset.id, num = atual.dataset.k === 'num';
+  dados[id] = (num ? document.getElementById('txNum') : document.getElementById('txArea')).value.trim();
+  if (!num) { if (document.getElementById('txRed').checked) dados[id + '!r'] = 1; else delete dados[id + '!r']; }
+  marcar(); fechar(); montar();
+}
+
+/* ===== TURNO / LIMPAR ===== */
+function marcar() { dados._turno = turnoAtual().chave; salvarDados(); }
+function temDados() { return Object.keys(dados).some(k => k[0] !== '_' && !FIXOS.test(k) && !k.endsWith('!r') && dados[k]); }
+function verificarTurno() {
+  const mudou = dados._turno && dados._turno !== turnoAtual().chave && temDados();
+  document.getElementById('aviso').style.display = mudou ? 'block' : 'none';
+}
+function limpar(direto) {
+  if (!direto && !confirm('Limpar a folha? (Modelos, clientes e cores continuam)')) return;
+  Object.keys(dados).forEach(k => { if (k[0] !== '_' && !FIXOS.test(k)) delete dados[k]; });
+  marcar(); montar(); toast('Folha limpa');
+}
+
+/* ===== TAMANHO: a folha sempre cabe na largura da tela ===== */
+let ampliado = false;
+function ajustar() {
+  const sh = document.getElementById('sheet'), cx = document.getElementById('caixa');
+  const larg = document.documentElement.clientWidth;
+  const k = larg / 1292 * (ampliado ? 2.2 : 1);
+  // estica as linhas para a folha ocupar a tela toda (sem sobrar espaço embaixo)
+  sh.style.setProperty('--rh', 1);
+  if (!ampliado) {
+    const livre = (window.innerHeight - document.querySelector('.ctl').offsetHeight - 2) / k;
+    for (let i = 0; i < 3; i++) {
+      const alt = sh.offsetHeight, rh = parseFloat(sh.style.getPropertyValue('--rh')) || 1;
+      if (Math.abs(livre - alt) < 2) break;
+      sh.style.setProperty('--rh', Math.min(3, Math.max(1, rh * livre / alt)).toFixed(4));
+    }
+  }
+  sh.style.transform = `scale(${k})`;
+  cx.style.width = (1290 * k + 2) + 'px';
+  cx.style.height = (sh.offsetHeight * k + 1) + 'px';
+  document.getElementById('bZoom').textContent = ampliado ? '🔍 Diminuir' : '🔍 Ampliar';
+}
+function trocarZoom() { ampliado = !ampliado; ajustar(); }
+window.addEventListener('resize', ajustar);
+
+/* ===== COMPARTILHAR ===== */
+function textoPassagem() {
+  const t = turnoAtual(), ic = v => v === 'OK' ? '🟢' : v === 'NOK' ? '🔴' : v === 'ATENÇÃO' ? '🟡' : '';
+  const L = [`*Passagem Turma ${t.turma}*`, `Data: ${t.dataTxt}`]; let sec = '';
+  LISTA.forEach(({ sec: s, nome, id }) => {
+    const v = val(id); if (!v || FIXOS.test(id)) return;
+    if (s !== sec) { L.push('', `*${s.toUpperCase()}*`); sec = s; }
+    L.push(`• ${nome}: ${ic(v) ? ic(v) + ' ' : ''}${v}`);
+  });
+  return L.join('\n');
+}
+async function compartilhar() {
+  const txt = textoPassagem();
+  const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+  if (cap) { try { await cap.share({ text: txt, dialogTitle: 'Enviar passagem' }); return; } catch (e) { return; } }
+  if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(txt); toast('Texto copiado'); } catch (e) {}
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+/* ===== IMAGEM DA PASSAGEM ===== */
+function abrirExportar() { document.getElementById('ovEx').classList.add('show'); }
+async function gerarImagem() {
+  const box = document.getElementById('exp');
+  box.innerHTML = '<div id="sheetExp" class="folha" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:1px solid #000;border-bottom:none;background:#fff">' +
+    document.getElementById('sheet').innerHTML + '</div>';
+  const el = document.getElementById('sheetExp');
+  const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: '#ffffff', logging: false });
+  box.innerHTML = '';
+  return canvas.toDataURL('image/png');
+}
+function nomeArquivo() { const t = turnoAtual(); return `Passagem_Turma_${t.turma}_${t.dataTxt.replace(/\//g, '-')}.png`; }
+async function exportarImagem(modo) {
+  toast('Gerando imagem…');
+  let url;
+  try { url = await gerarImagem(); } catch (e) { toast('Não consegui gerar a imagem'); return; }
+  const base64 = url.split(',')[1], nome = nomeArquivo();
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  if (P && P.Filesystem) {
+    try {
+      if (modo === 'salvar') {
+        await P.Filesystem.writeFile({ path: 'Passagem de Turno/' + nome, data: base64, directory: 'DOCUMENTS', recursive: true });
+        toast('Salvo em Documentos › Passagem de Turno'); return;
+      }
+      const r = await P.Filesystem.writeFile({ path: nome, data: base64, directory: 'CACHE' });
+      await P.Share.share({ title: nome, files: [r.uri], dialogTitle: 'Enviar passagem' });
+    } catch (e) {
+      if (modo === 'salvar') {   // se não deixar salvar, abre o compartilhar (dá para escolher "Salvar")
+        try { const r = await P.Filesystem.writeFile({ path: nome, data: base64, directory: 'CACHE' });
+              await P.Share.share({ title: nome, files: [r.uri] }); } catch (e2) {}
+      }
+    }
+    return;
+  }
+  // navegador
+  const blob = await (await fetch(url)).blob(), file = new File([blob], nome, { type: 'image/png' });
+  if (modo === 'enviar' && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+}
+
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+
+montar(); ajustar();
+const _montar = montar; montar = function () { _montar(); ajustar(); };
+let ultimaChave = turnoAtual().chave;
+setInterval(() => { if (turnoAtual().chave !== ultimaChave) { ultimaChave = turnoAtual().chave; montar(); } }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) montar(); });
+</script>
+</body>
+</html>

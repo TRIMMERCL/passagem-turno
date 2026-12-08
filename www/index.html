@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passagem de Turno</title>
+<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:16px system-ui,sans-serif;color:#555}</style>
+</head>
+<body>
+<div>Carregando passagem…</div>
+<script>
+/* Atualizacao automatica:
+   ao abrir, o app busca a folha mais nova no GitHub (arquivo www/folha.html).
+   Sem internet, usa a ultima que baixou; se nunca baixou, usa a que veio no APK.
+   Os dados preenchidos ficam salvos no celular e nao sao apagados. */
+(async function () {
+  const ONLINE = 'https://raw.githubusercontent.com/TRIMMERCL/passagem-turno/main/www/folha.html';
+  const ok = t => t && t.includes('id="sheet"') && t.includes('</html>');
+  let html = null;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(ONLINE + '?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    if (r.ok) { const t = await r.text(); if (ok(t)) { html = t; try { localStorage.setItem('codigoFolha', t); } catch (e) {} } }
+  } catch (e) {}
+  if (!html) { try { const t = localStorage.getItem('codigoFolha'); if (ok(t)) html = t; } catch (e) {} }
+  if (!html) html = await (await fetch('folha.html')).text();
+  document.open(); document.write(html); document.close();
+})();
+</script>
+</body>
+</html>

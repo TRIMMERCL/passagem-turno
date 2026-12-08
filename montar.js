@@ -1,0 +1,22 @@
+// Monta o projeto Android do app Passagem de Turno. Rode:  node montar.js
+const {execSync}=require('child_process');const fs=require('fs');const path=require('path');
+const R=__dirname;
+const run=c=>{console.log('\n> '+c);execSync(c,{cwd:R,stdio:'inherit',shell:true})};
+const cp=(a,b)=>{fs.mkdirSync(path.dirname(b),{recursive:true});fs.copyFileSync(a,b)};
+
+run('npm install');
+if(!fs.existsSync(path.join(R,'android')))run('npx cap add android');
+
+// icones
+const res=path.join(R,'recursos'),dst=path.join(R,'android/app/src/main/res');
+fs.readdirSync(res).forEach(d=>fs.readdirSync(path.join(res,d)).forEach(f=>cp(path.join(res,d,f),path.join(dst,d,f))));
+const bgc=path.join(dst,'values/ic_launcher_background.xml');
+if(fs.existsSync(bgc))fs.writeFileSync(bgc,'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n');
+
+// versao (sobe a cada build para instalar por cima)
+const gp=path.join(R,'android/app/build.gradle');
+let g=fs.readFileSync(gp,'utf8');
+g=g.replace(/versionCode\s+\d+/,'versionCode '+(process.env.VERSION_CODE||100)).replace(/versionName\s+"[^"]*"/,'versionName "1.'+(process.env.VERSION_CODE||100)+'"');
+fs.writeFileSync(gp,g);
+
+run('npx cap sync android');
