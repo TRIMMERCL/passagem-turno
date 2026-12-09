@@ -32,6 +32,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PassagemPlugin.class);
         super.onCreate(savedInstanceState);
+        // ignora o tamanho de letra das Configuracoes do Android (a folha tem que sair igual ao Excel)
+        try { getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception e) {}
     }
 }
 `);
