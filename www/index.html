@@ -9,33 +9,46 @@
 <body>
 <div>Carregando passagem…</div>
 <script>
-/* Atualizacao automatica:
-   1) pergunta ao GitHub qual e a versao (commit) mais nova;
-   2) baixa a folha exatamente dessa versao (sem esperar cache);
-   3) sem internet, usa a ultima que baixou; se nunca baixou, a que veio no APK.
-   Os dados preenchidos ficam no celular e nao sao apagados. */
-(async function () {
-  const REPO = 'TRIMMERCL/passagem-turno';
+/* Busca a folha no GitHub pelo caminho oficial (sempre a versão mais nova, na hora).
+   Usa "etag": se nada mudou o GitHub responde "igual" (304) e não gasta consulta. */
+async function buscarFolhaGitHub(ms) {
+  const URL = 'https://api.github.com/repos/TRIMMERCL/passagem-turno/contents/www/folha.html?ref=main';
+  let etag = null, guardado = null;
+  try { etag = localStorage.getItem('etagFolha'); guardado = localStorage.getItem('codigoFolha'); } catch (e) {}
   const ok = t => t && t.includes('id="sheet"') && t.includes('</html>');
-  const pega = async (url, opt = {}) => {
-    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 6000);
-    try { return await fetch(url, Object.assign({ cache: 'no-store', signal: c.signal }, opt)); } finally { clearTimeout(tm); }
-  };
-  let html = null, sha = null, guardado = null, shaGuardado = null;
-  try { guardado = localStorage.getItem('codigoFolha'); shaGuardado = localStorage.getItem('shaFolha'); } catch (e) {}
+  const h = { Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (etag && ok(guardado)) h['If-None-Match'] = etag;
+  let status = 0, texto = '', novaEtag = null;
+  const C = window.Capacitor, N = C && C.Plugins && C.Plugins.CapacitorHttp;
   try {
-    const r = await pega(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: 'application/vnd.github.sha' } });
-    if (r.ok) { const t = (await r.text()).trim(); if (/^[0-9a-f]{40}$/.test(t)) sha = t; }
-  } catch (e) {}
-  if (sha && sha === shaGuardado && ok(guardado)) html = guardado;
-  if (!html) {
+    if (N) {
+      const r = await N.request({ url: URL, method: 'GET', headers: h, params: { t: String(Date.now()) }, connectTimeout: ms, readTimeout: ms, responseType: 'text' });
+      status = r.status; texto = typeof r.data === 'string' ? r.data : '';
+      const hd = r.headers || {}; novaEtag = hd.ETag || hd.etag || hd.Etag || null;
+    } else throw new Error('sem nativo');
+  } catch (e) {
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), ms);
     try {
-      const r = await pega(`https://raw.githubusercontent.com/${REPO}/${sha || 'main'}/www/folha.html?t=${Date.now()}`);
-      if (r.ok) { const t = await r.text(); if (ok(t)) { html = t; try { localStorage.setItem('codigoFolha', t); if (sha) localStorage.setItem('shaFolha', sha); } catch (e) {} } }
-    } catch (e) {}
+      const r = await fetch(URL + '&t=' + Date.now(), { cache: 'no-store', headers: h, signal: c.signal });
+      status = r.status; novaEtag = r.headers.get('ETag'); if (r.ok) texto = await r.text();
+    } finally { clearTimeout(tm); }
   }
-  if (!html && ok(guardado)) html = guardado;
-  if (!html) html = await (await fetch('folha.html')).text();
+  if (status === 304 && ok(guardado)) return { igual: true, html: guardado };
+  if (status >= 200 && status < 300 && ok(texto)) {
+    try { localStorage.setItem('codigoFolha', texto); if (novaEtag) localStorage.setItem('etagFolha', novaEtag); } catch (e) {}
+    return { igual: texto === guardado, html: texto };
+  }
+  throw new Error('GitHub respondeu ' + status);
+}
+
+/* Ao abrir: pega a folha mais nova do GitHub. Sem internet: a última baixada; se nunca baixou: a que veio no APK.
+   Os dados preenchidos ficam no celular e não são apagados. */
+(async function () {
+  const ok = t => t && t.includes('id="sheet"') && t.includes('</html>');
+  let html = null;
+  try { html = (await buscarFolhaGitHub(7000)).html; } catch (e) {}
+  if (!ok(html)) { try { const t = localStorage.getItem('codigoFolha'); if (ok(t)) html = t; } catch (e) {} }
+  if (!ok(html)) html = await (await fetch('folha.html')).text();
   document.open(); document.write(html); document.close();
 })();
 </script>

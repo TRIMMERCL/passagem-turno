@@ -151,8 +151,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = '2026-12-09 00:20';
-const VERSAO_TXT = VERSAO.slice(8, 10) + '/' + VERSAO.slice(5, 7) + ' ' + VERSAO.slice(11);
+const VERSAO = 'v0003';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '08/12 23:45';     // dia e hora em que foi publicada
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -522,7 +522,7 @@ async function exportarPDF() {
 
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
 
-document.getElementById('versao').textContent = 'Versão da folha: ' + VERSAO_TXT;
+document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT;
 montar(); ajustar();
 try {
   const vista = localStorage.getItem('versaoVista');
@@ -534,40 +534,54 @@ let ultimaChave = turnoAtual().chave;
 setInterval(() => { if (turnoAtual().chave !== ultimaChave) { ultimaChave = turnoAtual().chave; montar(); } }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { montar(); checarAtualizacao(); } });
 
-/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, confere se tem folha nova no GitHub ===== */
-let ultimaChecagem = 0;
-function statusVersao(txt) { document.getElementById('versao').textContent = 'Versão da folha: ' + VERSAO_TXT + (txt ? ' · ' + txt : ''); }
-async function baixar(url, extra = {}) {
-  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 8000);
-  try { return await fetch(url, Object.assign({ cache: 'no-store', signal: c.signal }, extra)); } finally { clearTimeout(tm); }
-}
-async function checarAtualizacao() {
-  if (Date.now() - ultimaChecagem < 10000) return;
-  ultimaChecagem = Date.now();
-  statusVersao('conferindo…');
-  const REPO = 'TRIMMERCL/passagem-turno';
+/* Busca a folha no GitHub pelo caminho oficial (sempre a versão mais nova, na hora).
+   Usa "etag": se nada mudou o GitHub responde "igual" (304) e não gasta consulta. */
+async function buscarFolhaGitHub(ms) {
+  const URL = 'https://api.github.com/repos/TRIMMERCL/passagem-turno/contents/www/folha.html?ref=main';
+  let etag = null, guardado = null;
+  try { etag = localStorage.getItem('etagFolha'); guardado = localStorage.getItem('codigoFolha'); } catch (e) {}
+  const ok = t => t && t.includes('id="sheet"') && t.includes('</html>');
+  const h = { Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (etag && ok(guardado)) h['If-None-Match'] = etag;
+  let status = 0, texto = '', novaEtag = null;
+  const C = window.Capacitor, N = C && C.Plugins && C.Plugins.CapacitorHttp;
   try {
-    // 1º pergunta qual é a versão mais nova (na hora); se o GitHub não responder, usa o endereço normal
-    let ref = 'main';
-    try {
-      const c = await baixar(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: 'application/vnd.github.sha' } });
-      if (c.ok) { const t = (await c.text()).trim(); if (/^[0-9a-f]{40}$/.test(t)) ref = t; }
-    } catch (e) {}
-    const r = await baixar(`https://raw.githubusercontent.com/${REPO}/${ref}/www/folha.html?t=${Date.now()}`);
-    if (!r.ok) { statusVersao('⚠ GitHub respondeu erro ' + r.status); return; }
-    const t = await r.text();
-    const v = (t.match(/const VERSAO = '([^']+)'/) || [])[1];
-    if (!v || !t.includes('id="sheet"')) { statusVersao('⚠ resposta estranha do GitHub'); return; }
-    if (v <= VERSAO) { statusVersao('✓ é a mais nova'); return; }
-    const marca = 'recarregou_' + v;
-    if (!window.Capacitor || sessionStorage.getItem(marca)) { statusVersao('tem versão nova, feche e abra o app'); return; }
-    sessionStorage.setItem(marca, '1');
-    try { localStorage.setItem('codigoFolha', t); if (ref !== 'main') localStorage.setItem('shaFolha', ref); } catch (e) {}
-    statusVersao('atualizando…');
-    setTimeout(() => location.reload(), 400);
+    if (N) {
+      const r = await N.request({ url: URL, method: 'GET', headers: h, params: { t: String(Date.now()) }, connectTimeout: ms, readTimeout: ms, responseType: 'text' });
+      status = r.status; texto = typeof r.data === 'string' ? r.data : '';
+      const hd = r.headers || {}; novaEtag = hd.ETag || hd.etag || hd.Etag || null;
+    } else throw new Error('sem nativo');
   } catch (e) {
-    statusVersao('⚠ sem conexão com o GitHub (' + (e && e.name === 'AbortError' ? 'demorou demais' : (e && e.message || e)) + ')');
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(URL + '&t=' + Date.now(), { cache: 'no-store', headers: h, signal: c.signal });
+      status = r.status; novaEtag = r.headers.get('ETag'); if (r.ok) texto = await r.text();
+    } finally { clearTimeout(tm); }
   }
+  if (status === 304 && ok(guardado)) return { igual: true, html: guardado };
+  if (status >= 200 && status < 300 && ok(texto)) {
+    try { localStorage.setItem('codigoFolha', texto); if (novaEtag) localStorage.setItem('etagFolha', novaEtag); } catch (e) {}
+    return { igual: texto === guardado, html: texto };
+  }
+  throw new Error('GitHub respondeu ' + status);
+}
+
+/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, confere sozinho; se tiver nova, troca na hora ===== */
+let ultimaChecagem = 0;
+function statusVersao(txt) { document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT + (txt ? ' · ' + txt : ''); }
+async function checarAtualizacao() {
+  if (!window.Capacitor || Date.now() - ultimaChecagem < 5000) return;
+  ultimaChecagem = Date.now();
+  try {
+    const r = await buscarFolhaGitHub(8000);
+    const v = (r.html.match(/const VERSAO = '([^']+)'/) || [])[1];
+    if (!v || v <= VERSAO) { statusVersao('✓ atualizada'); return; }
+    const marca = 'recarregou_' + v;
+    if (sessionStorage.getItem(marca)) return;
+    sessionStorage.setItem(marca, '1');
+    toast('Atualizando…');
+    setTimeout(() => location.reload(), 300);
+  } catch (e) { statusVersao(''); }
 }
 setTimeout(checarAtualizacao, 1500);
 </script>
