@@ -151,8 +151,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0005';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '08/12 23:56';     // dia e hora em que foi publicada
+const VERSAO = 'v0006';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '08/12 23:58';     // dia e hora em que foi publicada
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -566,22 +566,45 @@ async function buscarFolhaGitHub(ms) {
   throw new Error('GitHub respondeu ' + status);
 }
 
-/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, confere sozinho; se tiver nova, troca na hora ===== */
+/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, confere sozinho; se tiver nova, troca na hora =====
+   1º caminho (sem limite de consultas): pergunta ao git qual é a versão mais nova e baixa exatamente ela.
+   2º caminho (reserva): o caminho oficial do GitHub (tem limite de 60 consultas por hora). */
 let ultimaChecagem = 0;
 function statusVersao(txt) { document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT + (txt ? ' · ' + txt : ''); }
+async function pedirTexto(url, ms) {
+  const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (N) {   // pedido feito pelo próprio Android (não tem as travas do navegador)
+    const r = await N.request({ url, method: 'GET', connectTimeout: ms, readTimeout: ms, responseType: 'text', headers: { 'Cache-Control': 'no-cache' } });
+    if (r.status < 200 || r.status >= 300) throw new Error('erro ' + r.status);
+    return typeof r.data === 'string' ? r.data : '';
+  }
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { cache: 'no-store', signal: c.signal }); if (!r.ok) throw new Error('erro ' + r.status); return await r.text(); }
+  finally { clearTimeout(tm); }
+}
+async function folhaMaisNova() {
+  try {
+    const refs = await pedirTexto('https://github.com/TRIMMERCL/passagem-turno.git/info/refs?service=git-upload-pack', 8000);
+    const sha = (refs.match(/([0-9a-f]{40}) refs\/heads\/main/) || [])[1];
+    if (sha) return await pedirTexto(`https://raw.githubusercontent.com/TRIMMERCL/passagem-turno/${sha}/www/folha.html`, 10000);
+  } catch (e) {}
+  return (await buscarFolhaGitHub(8000)).html;   // reserva
+}
 async function checarAtualizacao() {
-  if (!window.Capacitor || Date.now() - ultimaChecagem < 5000) return;
+  if (!window.Capacitor || Date.now() - ultimaChecagem < 4000) return;
   ultimaChecagem = Date.now();
   try {
-    const r = await buscarFolhaGitHub(8000);
-    const v = (r.html.match(/const VERSAO = '([^']+)'/) || [])[1];
-    if (!v || v <= VERSAO) { statusVersao('✓ atualizada'); return; }
+    const t = await folhaMaisNova();
+    const v = (t.match(/const VERSAO = '([^']+)'/) || [])[1];
+    if (!v || !t.includes('id="sheet"')) { statusVersao('⚠ resposta estranha do GitHub'); return; }
+    if (v <= VERSAO) { statusVersao('✓ atualizada'); return; }
     const marca = 'recarregou_' + v;
-    if (sessionStorage.getItem(marca)) return;
+    if (sessionStorage.getItem(marca)) { statusVersao('⚠ baixei a ' + v + ' mas não abriu'); return; }
     sessionStorage.setItem(marca, '1');
+    try { localStorage.setItem('codigoFolha', t); } catch (e) {}
     toast('Atualizando…');
     setTimeout(() => location.reload(), 300);
-  } catch (e) { statusVersao(''); }
+  } catch (e) { statusVersao('⚠ sem conexão com o GitHub'); }
 }
 setTimeout(checarAtualizacao, 1500);
 </script>
