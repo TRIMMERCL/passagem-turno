@@ -137,7 +137,7 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = '08/12 23:45';
+const VERSAO = '08/12 23:50';
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -509,25 +509,31 @@ let ultimaChave = turnoAtual().chave;
 setInterval(() => { if (turnoAtual().chave !== ultimaChave) { ultimaChave = turnoAtual().chave; montar(); } }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { montar(); checarAtualizacao(); } });
 
-/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, vê se tem folha nova ===== */
+/* ===== ATUALIZAÇÃO: ao abrir e ao voltar para o app, confere se tem folha nova no GitHub ===== */
 let ultimaChecagem = 0;
+function statusVersao(txt) { document.getElementById('versao').textContent = 'Versão da folha: ' + VERSAO + (txt ? ' · ' + txt : ''); }
 async function checarAtualizacao() {
-  if (!window.Capacitor || Date.now() - ultimaChecagem < 10000) return;
+  if (Date.now() - ultimaChecagem < 10000) return;
   ultimaChecagem = Date.now();
+  statusVersao('conferindo…');
   try {
-    const r = await fetch('https://cdn.jsdelivr.net/gh/TRIMMERCL/passagem-turno@main/www/folha.html', { cache: 'no-store' });
-    if (!r.ok) return;
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 8000);
+    const r = await fetch('https://raw.githubusercontent.com/TRIMMERCL/passagem-turno/main/www/folha.html?t=' + Date.now(), { cache: 'no-store', signal: c.signal });
+    clearTimeout(tm);
+    if (!r.ok) { statusVersao('⚠ GitHub respondeu erro ' + r.status); return; }
     const t = await r.text();
-    if (!t.includes('id="sheet"') || !t.includes('</html>')) return;
     const v = (t.match(/const VERSAO = '([^']+)'/) || [])[1];
-    if (!v || v === VERSAO) return;
+    if (!v || !t.includes('id="sheet"')) { statusVersao('⚠ resposta estranha do GitHub'); return; }
+    if (v === VERSAO) { statusVersao('✓ é a mais nova'); return; }
     const marca = 'recarregou_' + v;
-    if (sessionStorage.getItem(marca)) return;
+    if (!window.Capacitor || sessionStorage.getItem(marca)) { statusVersao('nova versão ' + v + ' no GitHub'); return; }
     sessionStorage.setItem(marca, '1');
-    localStorage.setItem('codigoFolha', t);
-    toast('Atualizando a folha…');
-    setTimeout(() => location.reload(), 500);
-  } catch (e) {}
+    try { localStorage.setItem('codigoFolha', t); } catch (e) {}
+    statusVersao('baixando ' + v + '…');
+    setTimeout(() => location.reload(), 400);
+  } catch (e) {
+    statusVersao('⚠ sem conexão com o GitHub (' + (e && e.name === 'AbortError' ? 'demorou demais' : (e && e.message || e)) + ')');
+  }
 }
 setTimeout(checarAtualizacao, 1500);
 </script>
