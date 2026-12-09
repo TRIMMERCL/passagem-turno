@@ -67,6 +67,22 @@
   .ov.show{display:flex}
   .sh{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
   .sh h3{margin:0 0 10px;text-align:center;font-size:16px}
+  #hist{display:none;position:fixed;inset:0;background:#f4f4f4;z-index:40;overflow:auto;font-family:system-ui,sans-serif}
+  #hist.show{display:block}
+  .hcab{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#111;color:#fff;padding:12px 10px;font-size:17px;z-index:2}
+  .hcab button{background:none;border:none;color:#fff;font-size:16px;font-weight:700;padding:4px 6px;min-width:80px;text-align:left}
+  .hcab span{min-width:80px}
+  #hLista{padding:10px}
+  .hitem{display:flex;justify-content:space-between;align-items:center;width:100%;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px;margin-bottom:8px;font-size:16px;text-align:left;color:#000}
+  .hitem small{color:#777;font-size:13px}
+  .hdia{font-size:13px;font-weight:700;color:#666;margin:14px 4px 6px;text-transform:uppercase}
+  .hvazio{text-align:center;color:#777;padding:40px 10px;font-size:15px}
+  .tag{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700;margin-right:8px;color:#fff}
+  #vendoBar{display:none;position:fixed;top:0;left:0;right:0;z-index:30;background:#00adee;color:#fff;font:600 14px system-ui,sans-serif;padding:8px 10px;align-items:center;justify-content:space-between;gap:8px}
+  #vendoBar.show{display:flex}
+  #vendoBar button{background:#fff;color:#000;border:none;border-radius:8px;padding:7px 10px;font-weight:700;font-size:13px}
+  .corb{padding:10px 4px;font-size:14px;border:3px solid transparent}
+  .corb.sel{border-color:#000}
   .nmrow{display:flex;gap:8px}
   .nmrow .opt{flex:1}
   .nmdel{flex:none;width:52px;margin-bottom:8px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:18px;color:#c00}
@@ -95,7 +111,8 @@
   <div id="versao"></div>
   <button class="b" id="bZoom" onclick="trocarZoom()">🔍 Ampliar</button>
   <button class="b" onclick="limpar()">Limpar</button>
-  <button class="b p" onclick="abrirExportar()">📤 Compartilhar</button>
+  <button class="b p" onclick="abrirExportar()">Compartilhar</button>
+  <button class="b" style="flex:none;width:52px;font-size:22px;padding:8px 0" onclick="abrirMenu()">⋮</button>
 </div>
 
 <!-- seletor OK / NOK -->
@@ -117,6 +134,15 @@
     <textarea id="txArea"></textarea>
     <input id="txNum" class="num" type="text" inputmode="decimal" style="display:none">
     <label id="txRedL"><input type="checkbox" id="txRed"> Texto em vermelho (destaque)</label>
+    <div id="txCor" style="display:none;margin-top:10px">
+      <div style="font-size:14px;color:#555;margin-bottom:6px">Cor da célula:</div>
+      <div class="row" style="margin-top:0">
+        <button class="b corb OK" data-c="OK" onclick="escolherCor(this)">Verde</button>
+        <button class="b corb ATENCAO" data-c="ATENCAO" onclick="escolherCor(this)">Amarelo</button>
+        <button class="b corb NOK" data-c="NOK" onclick="escolherCor(this)">Vermelho</button>
+        <button class="b corb" data-c="" onclick="escolherCor(this)" style="background:#fff;border:1px solid #bbb">Sem cor</button>
+      </div>
+    </div>
     <div class="row">
       <button class="b" onclick="fechar()">Cancelar</button>
       <button class="b p" onclick="salvarTx()">Salvar</button>
@@ -145,14 +171,33 @@
     </div>
   </div>
 </div>
+<!-- menu dos 3 pontinhos -->
+<div class="ov" id="ovMenu" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3>Menu</h3>
+    <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
+  </div>
+</div>
+
+<!-- histórico: tela cheia com a lista de meses e, depois, dos dias/turnos -->
+<div id="hist">
+  <div class="hcab"><button onclick="voltarHist()">‹ Voltar</button><b id="hTit">Histórico</b><span></span></div>
+  <div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
+  <div id="hLista"></div>
+</div>
+
+<!-- aviso no topo quando está abrindo uma passagem antiga -->
+<div id="vendoBar"><span id="vendoTxt"></span><button onclick="sairDoHistorico()">Voltar para a atual</button></div>
+
 <div id="exp"></div>
+
 <div class="toast" id="toast"></div>
 <script src="html2canvas.min.js"></script>
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0008';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '09/12 00:27';     // dia e hora em que foi publicada
+const VERSAO = 'v0009';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '09/12 00:37';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -192,7 +237,7 @@ function turnoAtual(agora = new Date()) {
 const KEY = 'passagemTurno_v2';
 let dados = {};
 try { dados = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-const salvarDados = () => { try { localStorage.setItem(KEY, JSON.stringify(dados)); } catch (e) {} };
+const salvarDados = () => { if (vendo) return; try { localStorage.setItem(KEY, JSON.stringify(dados)); } catch (e) {} };
 const val = id => dados[id] ?? '';
 const FIXOS = /\.(cor|modelo|cliente)$/;   // não apagam ao limpar
 const PADRAO = {
@@ -244,6 +289,93 @@ function addItem() {
 }
 function apagarItem(i) { const a = itens(lista.t); a.splice(i, 1); gravarItens(lista.t, a); abrirLista(lista.t, lista.atual, lista.cb); }
 
+/* ===== HISTÓRICO DE PASSAGENS =====
+   Cada turno é guardado sozinho (data + turma), automaticamente, a cada mudança.
+   Fica num arquivo dentro do celular (historico.json); se não der, na memória do app. */
+let historico = {};      // { "2026-12-08-D": { iso, dataTxt, turma, noite, salvoEm, dados } }
+let vendo = null;        // passagem antiga aberta na tela (null = a atual)
+let dadosAtuais = null;  // guarda a atual enquanto olha uma antiga
+const FS = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+const isoDe = dataTxt => dataTxt.split('/').reverse().join('-');      // 08/12/2026 -> 2026-12-08
+async function lerHistorico() {
+  let h = null;
+  try { if (FS()) { const r = await FS().readFile({ path: 'historico.json', directory: 'DATA', encoding: 'utf8' }); h = JSON.parse(r.data); } } catch (e) {}
+  if (!h) { try { h = JSON.parse(localStorage.getItem('passagemHistorico')); } catch (e) {} }
+  historico = Object.assign(h || {}, historico);
+}
+let timerHist = null;
+function gravarHistorico() {
+  clearTimeout(timerHist);
+  timerHist = setTimeout(async () => {
+    const txt = JSON.stringify(historico);
+    try { if (FS()) { await FS().writeFile({ path: 'historico.json', directory: 'DATA', encoding: 'utf8', data: txt }); return; } } catch (e) {}
+    try { localStorage.setItem('passagemHistorico', txt); } catch (e) {}
+  }, 800);
+}
+function guardarNoHistorico() {
+  if (vendo || !temDados()) return;
+  const t = dados._turno ? turnoDaChave(dados._turno) : turnoAtual();
+  const chave = isoDe(t.dataTxt) + '-' + t.turma;
+  historico[chave] = { iso: isoDe(t.dataTxt), dataTxt: t.dataTxt, turma: t.turma, noite: t.noite, salvoEm: Date.now(), dados: JSON.parse(JSON.stringify(dados)) };
+  gravarHistorico();
+}
+function turnoDaChave(ch) {      // "08/12/2026-D" -> { dataTxt, turma, noite }
+  const [dataTxt, turma] = ch.split('-');
+  return { dataTxt, turma, noite: turma === 'B' || turma === 'D' };
+}
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const SEMANA = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const corTurma = { A: '#8aa51a', B: '#0089c2', C: '#e08a00', D: '#555' };
+let histNivel = 'meses', histMes = null;
+async function abrirHistorico() {
+  if (vendo) sairDoHistorico();
+  await lerHistorico(); guardarNoHistorico();
+  histNivel = 'meses'; desenharHistorico();
+  document.getElementById('hist').classList.add('show');
+}
+function contarNOK(d) { return Object.keys(d).filter(k => d[k] === 'NOK').length; }
+function desenharHistorico() {
+  const ordem = p => p.iso + (p.noite ? 'b' : 'a');
+  const lista = Object.values(historico).sort((a, b) => ordem(b).localeCompare(ordem(a)));
+  const el = document.getElementById('hLista');
+  if (histNivel === 'meses') {
+    document.getElementById('hTit').textContent = 'Histórico';
+    const meses = {};
+    lista.forEach(p => { const m = p.iso.slice(0, 7); (meses[m] = meses[m] || []).push(p); });
+    const ks = Object.keys(meses);
+    el.innerHTML = ks.length ? ks.map(m => `<button class="hitem" onclick="abrirMes('${m}')"><span><b>${MESES[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}</b><br><small>${meses[m].length} passage${meses[m].length > 1 ? 'ns' : 'm'}</small></span><span>›</span></button>`).join('')
+      : '<div class="hvazio">Ainda não tem nenhuma passagem guardada.<br><br>Elas entram aqui sozinhas assim que você começa a preencher a folha.</div>';
+  } else {
+    document.getElementById('hTit').textContent = MESES[+histMes.slice(5, 7) - 1] + ' ' + histMes.slice(0, 4);
+    let h = '', dia = '';
+    lista.filter(p => p.iso.startsWith(histMes)).forEach(p => {
+      if (p.iso !== dia) { dia = p.iso; const dt = new Date(p.iso + 'T12:00'); h += `<div class="hdia">${SEMANA[dt.getDay()]}, ${p.dataTxt.slice(0, 5)}</div>`; }
+      const nok = contarNOK(p.dados), nome = p.dados._nome || NOME_PADRAO;
+      h += `<button class="hitem" onclick="abrirPassagem('${p.iso}-${p.turma}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}<br><small>Elaborado por ${esc(nome)}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
+    });
+    el.innerHTML = h;
+  }
+  document.getElementById('hist').scrollTop = 0;
+}
+function abrirMes(m) { histMes = m; histNivel = 'dias'; desenharHistorico(); }
+function voltarHist() { if (histNivel === 'dias') { histNivel = 'meses'; desenharHistorico(); } else document.getElementById('hist').classList.remove('show'); }
+function abrirPassagem(chave) {
+  const p = historico[chave]; if (!p) return;
+  if (!vendo) dadosAtuais = dados;
+  vendo = p; dados = JSON.parse(JSON.stringify(p.dados));
+  document.getElementById('hist').classList.remove('show');
+  document.getElementById('vendoTxt').textContent = '🗂️ ' + p.dataTxt.slice(0, 5) + ' · Turno ' + p.turma + ' (só para ver)';
+  document.getElementById('vendoBar').classList.add('show');
+  montar();
+}
+function sairDoHistorico() {
+  if (!vendo) return;
+  dados = dadosAtuais; vendo = null; dadosAtuais = null;
+  document.getElementById('vendoBar').classList.remove('show');
+  montar();
+}
+function abrirMenu() { document.getElementById('ovMenu').classList.add('show'); }
+
 /* ===== CÉLULAS ===== */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clsSt = v => v === 'OK' ? 'OK' : v === 'NOK' ? 'NOK' : v === 'ATENÇÃO' ? 'ATENCAO' : '';
@@ -253,7 +385,7 @@ function st(id, tit, sec, a = '') { reg(sec, tit, id); const v = val(id);
   return `<td class="ed ${clsSt(v)}" data-id="${id}" data-k="st" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
 function tx(id, tit, sec, a = '', k = 'tx', c = '') { reg(sec, tit, id); const v = val(id);
   let cl = c + (dados[id + '!r'] ? ' red' : '');
-  if (id === 'e.ph' && v) { const n = parseFloat(v.replace(',', '.')); cl += (n >= 6 && n <= 9) ? ' OK' : ' NOK'; }
+  if (id === 'e.ph' && v && dados['e.ph!c']) cl += ' ' + dados['e.ph!c'];   // cor escolhida pela pessoa
   return `<td class="ed ${cl}" data-id="${id}" data-k="${k}" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
 const nm = t => `<td class="nm">${t}</td>`;
 const bar = (t, n) => `<tr><td class="bar" colspan="${n}">${t}</td></tr>`;
@@ -268,7 +400,7 @@ const cols = w => {
 /* ===== MONTA A FOLHA (igual à planilha) ===== */
 function montar() {
   LISTA.length = 0;
-  const t = turnoAtual();
+  const t = vendo ? vendo : turnoAtual();
   const nome = dados._nome || NOME_PADRAO;
   let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
     <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem de Turno</td></tr>
@@ -278,7 +410,7 @@ function montar() {
 
   // MOAGEM
   const MO = ['Manipulador','Esteira 1','Esteira 2','Triturador','Esteira 3','Linha 1','Linha 2','Silo','Staff'];
-  h += `<table>${cols([150,120,718,175,125])}${bar('Moagem',5)}
+  h += `<table>${cols([150,120,703,190,125])}${bar('Moagem',5)}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th colspan="2">Observações Gerais</th></tr>`;
   MO.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`m.${i}.st`, n, 'Moagem')}${tx(`m.${i}.info`, n + ' – Informações', 'Moagem')}`;
@@ -290,7 +422,7 @@ function montar() {
 
   // E.T.A.
   const ET = ['Tanque 1','Separador 1','Separador 2','Equalizador','Floculador','Flotador','Prensa','Tanque Lodo','Tanque 2','Staff'];
-  h += `<table>${cols([150,120,718,175,125])}${bar('E.T.A.',5)}
+  h += `<table>${cols([150,120,703,190,125])}${bar('E.T.A.',5)}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th>Água</th>${st('e.agua','Água','E.T.A.')}</tr>`;
   ET.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`e.${i}.st`, n, 'E.T.A.')}${tx(`e.${i}.info`, n + ' – Informações', 'E.T.A.')}`;
@@ -347,6 +479,7 @@ function montar() {
 /* ===== TOQUE NAS CÉLULAS ===== */
 let atual = null;
 document.getElementById('sheet').addEventListener('click', e => {
+  if (vendo) { toast('Passagem antiga: só para ver e compartilhar'); return; }
   const td = e.target.closest('td.ed'); if (!td) return;
   atual = td;
   if (td.dataset.k === 'nome') {
@@ -368,6 +501,10 @@ document.getElementById('sheet').addEventListener('click', e => {
     area.style.display = num ? 'none' : ''; inp.style.display = num ? '' : 'none';
     document.getElementById('txRedL').style.display = num ? 'none' : '';
     document.getElementById('txRed').checked = !!dados[id + '!r'];
+    const ehPH = id === 'e.ph';
+    document.getElementById('txCor').style.display = ehPH ? '' : 'none';
+    corEscolhida = ehPH ? (dados['e.ph!c'] || '') : null;
+    document.querySelectorAll('.corb').forEach(b => b.classList.toggle('sel', b.dataset.c === corEscolhida));
     const el = num ? inp : area; el.value = val(id);
     document.getElementById('ovTx').classList.add('show');
     setTimeout(() => el.focus(), 50);
@@ -375,7 +512,10 @@ document.getElementById('sheet').addEventListener('click', e => {
 });
 function fechar() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); }
 function setSt(v) { dados[atual.dataset.id] = v; marcar(); fechar(); montar(); }
+let corEscolhida = null;
+function escolherCor(b) { corEscolhida = b.dataset.c; document.querySelectorAll('.corb').forEach(x => x.classList.toggle('sel', x === b)); }
 function salvarTx() {
+  if (atual.dataset.id === 'e.ph') { if (corEscolhida) dados['e.ph!c'] = corEscolhida; else delete dados['e.ph!c']; }
   const id = atual.dataset.id, num = atual.dataset.k === 'num';
   dados[id] = (num ? document.getElementById('txNum') : document.getElementById('txArea')).value.trim();
   if (!num) { if (document.getElementById('txRed').checked) dados[id + '!r'] = 1; else delete dados[id + '!r']; }
@@ -383,13 +523,16 @@ function salvarTx() {
 }
 
 /* ===== TURNO / LIMPAR ===== */
-function marcar() { dados._turno = turnoAtual().chave; salvarDados(); }
-function temDados() { return Object.keys(dados).some(k => k[0] !== '_' && !FIXOS.test(k) && !k.endsWith('!r') && dados[k]); }
+function marcar() { if (vendo) return; dados._turno = turnoAtual().chave; salvarDados(); guardarNoHistorico(); }
+function temDados() { return Object.keys(dados).some(k => k[0] !== '_' && !FIXOS.test(k) && !k.endsWith('!r') && !k.endsWith('!c') && dados[k]); }
 function verificarTurno() {
+  if (vendo) { document.getElementById('aviso').style.display = 'none'; return; }
   const mudou = dados._turno && dados._turno !== turnoAtual().chave && temDados();
   document.getElementById('aviso').style.display = mudou ? 'block' : 'none';
 }
 function limpar(direto) {
+  if (vendo) { sairDoHistorico(); return; }
+  guardarNoHistorico();
   if (!direto && !confirm('Limpar a folha? (Modelos, clientes e cores continuam)')) return;
   Object.keys(dados).forEach(k => { if (k[0] !== '_' && !FIXOS.test(k)) delete dados[k]; });
   delete dados._nome;
@@ -406,7 +549,9 @@ function ajustar() {
   sh.style.setProperty('--rh', 1);
   if (!ampliado) {
     // estica as linhas para a folha ocupar exatamente a tela (até os botões)
-    const livrePx = window.innerHeight - document.querySelector('.ctl').offsetHeight - 2;
+    const barra = vendo ? document.getElementById('vendoBar').offsetHeight : 0;
+    document.getElementById('wrap').style.marginTop = barra + 'px';
+    const livrePx = window.innerHeight - document.querySelector('.ctl').offsetHeight - 2 - barra;
     for (let i = 0; i < 4; i++) {
       const alt = sh.offsetHeight, rh = parseFloat(sh.style.getPropertyValue('--rh')) || 1;
       const alvo = livrePx / k;
@@ -417,6 +562,7 @@ function ajustar() {
     if (sh.offsetHeight * k > livrePx) k = livrePx / sh.offsetHeight;
     window.scrollTo(0, 0);
   }
+  if (ampliado) document.getElementById('wrap').style.marginTop = (vendo ? document.getElementById('vendoBar').offsetHeight : 0) + 'px';
   sh.style.transform = `scale(${k})`;
   cx.style.width = (1290 * k + 2) + 'px';
   cx.style.height = (sh.offsetHeight * k) + 'px';
@@ -459,7 +605,7 @@ async function gerarImagem() {
   box.innerHTML = '';
   return canvas.toDataURL('image/png');
 }
-function nomeArquivo() { const t = turnoAtual(); return `Passagem_Turma_${t.turma}_${t.dataTxt.replace(/\//g, '-')}.png`; }
+function nomeArquivo() { const t = vendo ? vendo : turnoAtual(); return `Passagem_Turma_${t.turma}_${t.dataTxt.replace(/\//g, '-')}.png`; }
 async function exportarImagem(modo) {
   toast('Gerando imagem…');
   await new Promise(r => setTimeout(r, 60));
@@ -543,6 +689,7 @@ function toast(m) { const t = document.getElementById('toast'); t.textContent = 
 document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT;
 medirEncolhimento();
 montar(); ajustar();
+lerHistorico().then(guardarNoHistorico);
 try { document.fonts.ready.then(() => { medirEncolhimento(); ajustar(); }); } catch (e) {}
 try {
   const vista = localStorage.getItem('versaoVista');
