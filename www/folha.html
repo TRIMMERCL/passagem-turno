@@ -15,7 +15,7 @@
   #wrap{overflow:auto;width:100%}
   #caixa{position:relative;overflow:hidden;margin:0 auto}
   #sheet{position:absolute;left:0;top:0;transform-origin:0 0}
-  .folha{--fs:19px;font-size:calc(var(--fs) / var(--tz, 1));width:1290px;border:var(--bw,1px) solid #000;border-bottom:none;background:#fff}
+  .folha{--fs:22px;font-size:calc(var(--fs) / var(--tz, 1));width:1290px;border:var(--bw,1px) solid #000;border-bottom:none;background:#fff}
   .folha table{width:1288px;border-collapse:collapse;table-layout:fixed}
   .folha td,.folha th{border:var(--bw,1px) solid #000;font-size:1em;height:calc(1.55em * var(--rh,1));padding:0 .24em;text-align:center;vertical-align:middle;
         white-space:pre-wrap;word-wrap:break-word;line-height:1.3;overflow:hidden}
@@ -29,13 +29,13 @@
   /* na imagem: linhas simples (sem linha dupla) */
   .folha.x table{width:1289px;border-collapse:separate;border-spacing:0;border-top:1px solid #000;border-left:1px solid #000}
   .folha.x table + table{border-top:none}
-  .folha.x td,.folha.x th{border-width:0 1px 1px 0;height:26px;line-height:22px;padding:0 4px}
+  .folha.x td,.folha.x th{border-width:0 1px 1px 0;height:30px;line-height:26px;padding:0 4px}
   .folha.x td,.folha.x th{-webkit-text-stroke:.35px currentColor}
-  .folha.x td.bar{height:30px;line-height:24px}
-  .folha.x td.tit{height:46px;line-height:40px}
-  .folha.x td.dt{height:38px;line-height:32px}
-  .folha.x td.grande{height:60px}
-  .folha.x td.alto{height:50px}
+  .folha.x td.bar{height:34px;line-height:28px}
+  .folha.x td.tit{height:52px;line-height:46px}
+  .folha.x td.dt{height:42px;line-height:36px}
+  .folha.x td.grande{height:66px}
+  .folha.x td.alto{height:58px}
   .folha table + table{margin-top:-1px}
   .folha.x table + table{margin-top:0}
   .folha{color:#000}
@@ -151,8 +151,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0007';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '09/12 00:04';     // dia e hora em que foi publicada
+const VERSAO = 'v0008';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '09/12 00:27';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -278,7 +278,7 @@ function montar() {
 
   // MOAGEM
   const MO = ['Manipulador','Esteira 1','Esteira 2','Triturador','Esteira 3','Linha 1','Linha 2','Silo','Staff'];
-  h += `<table>${cols([125,112,771,155,127])}${bar('Moagem',5)}
+  h += `<table>${cols([150,120,718,175,125])}${bar('Moagem',5)}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th colspan="2">Observações Gerais</th></tr>`;
   MO.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`m.${i}.st`, n, 'Moagem')}${tx(`m.${i}.info`, n + ' – Informações', 'Moagem')}`;
@@ -290,7 +290,7 @@ function montar() {
 
   // E.T.A.
   const ET = ['Tanque 1','Separador 1','Separador 2','Equalizador','Floculador','Flotador','Prensa','Tanque Lodo','Tanque 2','Staff'];
-  h += `<table>${cols([125,112,771,155,127])}${bar('E.T.A.',5)}
+  h += `<table>${cols([150,120,718,175,125])}${bar('E.T.A.',5)}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th>Água</th>${st('e.agua','Água','E.T.A.')}</tr>`;
   ET.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`e.${i}.st`, n, 'E.T.A.')}${tx(`e.${i}.info`, n + ' – Informações', 'E.T.A.')}`;
@@ -304,7 +304,7 @@ function montar() {
   h += `</table>`;
 
   // EXTRUSÃO
-  h += `<table>${cols([125,112,80,98,70,103,702])}${bar('Extrusão',7)}
+  h += `<table>${cols([150,110,92,118,80,122,616])}${bar('Extrusão',7)}
     <tr><th>Máquina</th><th>kg/h</th><th>Cor</th><th>Fragrância</th><th>% ADT</th><th>Degasagem</th><th>Informações</th></tr>`;
   for (let i = 1; i <= 6; i++) {
     const s = 'Extrusão', m = 'Máquina ' + i;
@@ -315,13 +315,13 @@ function montar() {
   h += `<tr>${nm('Staff')}${st('x.staff', 'Staff', 'Extrusão', 'colspan="5"')}${tx('x.staffinfo', 'Staff – Informações', 'Extrusão')}</tr></table>`;
 
   // FORNO
-  h += `<table>${cols([125,112,1053])}${bar('',3)}
+  h += `<table>${cols([150,120,1018])}${bar('',3)}
     <tr><th>Start Forno</th>${st('f.start', 'Start Forno', 'Forno')}<th>Informações</th></tr>
     <tr><th colspan="2">Total Telas Limpas</th>${tx('f.info', 'Forno – Informações', 'Forno', 'rowspan="2"')}</tr>
     <tr>${tx('f.telas', 'Total Telas Limpas', 'Forno', 'colspan="2"', 'num', 'alto')}</tr></table>`;
 
   // INJEÇÃO
-  h += `<table>${cols([125,192,98,875])}${bar('Injeção',4)}
+  h += `<table>${cols([150,225,110,803])}${bar('Injeção',4)}
     <tr><th>Máquina</th><th>Descrição do modelo</th><th>Ciclo (s)</th><th>Informações</th></tr>`;
   for (let i = 1; i <= 4; i++) { const m = 'Injeção Máq. ' + i;
     h += `<tr><td style="font-weight:700">${i}</td>${tx(`i.${i}.modelo`, m + ' – Modelo', 'Injeção', '', 'ls:minj')}${tx(`i.${i}.ciclo`, m + ' – Ciclo (s)', 'Injeção', '', 'num')}${tx(`i.${i}.info`, m + ' – Informações', 'Injeção')}</tr>`; }
@@ -329,7 +329,7 @@ function montar() {
 
   // INSERÇÃO e GRAVAÇÃO
   [['n','Inserção'],['g','Gravação']].forEach(([p, nome]) => {
-    h += `<table>${cols([125,192,98,875])}${bar(nome,4)}
+    h += `<table>${cols([150,225,110,803])}${bar(nome,4)}
       <tr><th>Máquina</th><th>Descrição do modelo</th><th>Cliente</th><th>Informações</th></tr>`;
     for (let i = 1; i <= 2; i++) { const m = nome + ' Máq. ' + i;
       h += `<tr><td style="font-weight:700">${i}</td>${tx(`${p}.${i}.modelo`, m + ' – Modelo', nome, '', p === 'n' ? 'ls:mins' : 'ls:mgra')}${tx(`${p}.${i}.cliente`, m + ' – Cliente', nome, '', 'ls:cli')}${tx(`${p}.${i}.info`, m + ' – Informações', nome)}</tr>`; }
@@ -449,7 +449,7 @@ function abrirExportar() { document.getElementById('ovEx').classList.add('show')
 let modoImg = 'whats';
 async function gerarImagem() {
   const box = document.getElementById('exp');
-  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:19px;--rh:1;--bw:1px;font-size:calc(19px / var(--tz, 1));width:1289px;border:none;background:#fff">' +
+  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:22px;--rh:1;--bw:1px;font-size:calc(22px / var(--tz, 1));width:1289px;border:none;background:#fff">' +
     document.getElementById('sheet').innerHTML + '</div>';
   const el = document.getElementById('sheetExp');
   try { await document.fonts.ready; } catch (e) {}
@@ -519,7 +519,7 @@ async function exportarPDF() {
   let b64, nome = nomeArquivo().replace('.png', '.pdf');
   try {
     const box = document.getElementById('exp');
-    box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:19px;--rh:1;--bw:1px;font-size:calc(19px / var(--tz, 1));width:1289px;border:none;background:#fff">' +
+    box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:22px;--rh:1;--bw:1px;font-size:calc(22px / var(--tz, 1));width:1289px;border:none;background:#fff">' +
       document.getElementById('sheet').innerHTML + '</div>';
     const el = document.getElementById('sheetExp');
     try { await document.fonts.ready; } catch (e) {}
