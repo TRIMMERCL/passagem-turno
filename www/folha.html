@@ -16,7 +16,7 @@
   #caixa{position:relative;overflow:hidden;margin:0 auto}
   #sheet{position:absolute;left:0;top:0;transform-origin:0 0}
   .folha{--fs:17px;font-size:var(--fs);width:1290px;border:var(--bw,1px) solid #000;border-bottom:none;background:#fff}
-  .folha table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .folha table{width:1288px;border-collapse:collapse;table-layout:fixed}
   .folha td,.folha th{border:var(--bw,1px) solid #000;font-size:1em;height:calc(1.55em * var(--rh,1));padding:0 .24em;text-align:center;vertical-align:middle;
         white-space:pre-wrap;word-wrap:break-word;line-height:1.3;overflow:hidden}
   .folha th{background:#f2f2f2;font-weight:700}
@@ -27,14 +27,23 @@
   .folha td.dt b{color:#000}
     .faixa{display:flex;height:9px}
   /* na imagem: linhas simples (sem linha dupla) */
-  .folha.x table{border-collapse:separate;border-spacing:0;border-top:1px solid #000;border-left:1px solid #000}
-  .folha.x td,.folha.x th{border-width:0 1px 1px 0}
+  .folha.x table{width:1289px;border-collapse:separate;border-spacing:0;border-top:1px solid #000;border-left:1px solid #000}
+  .folha.x table + table{border-top:none}
+  .folha.x td,.folha.x th{border-width:0 1px 1px 0;height:25px;line-height:21px;padding:0 4px}
+  .folha.x td.bar{height:30px;line-height:24px}
+  .folha.x td.tit{height:46px;line-height:40px}
+  .folha.x td.dt{height:38px;line-height:32px}
+  .folha.x td.grande{height:60px}
+  .folha.x td.alto{height:50px}
+  .folha table + table{margin-top:-1px}
+  .folha.x table + table{margin-top:0}
   .folha{color:#000}
   .faixa i{flex:1}
   td.obs{vertical-align:top}
   td.ed{cursor:pointer}
   td.ed:active{background:#dbe8ff}
   td.red{color:#e00000;font-weight:700}
+  .folha .OK,.folha .NOK,.folha .ATENCAO{font-weight:700}
   .OK{background:#c6efce !important;color:#006100}
   .NOK{background:#ffc7ce !important;color:#9c0006}
   .ATENCAO{background:#ffeb9c !important;color:#9c5700}
@@ -141,7 +150,7 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = '2026-12-08 23:55';
+const VERSAO = '2026-12-09 00:10';
 const VERSAO_TXT = VERSAO.slice(8, 10) + '/' + VERSAO.slice(5, 7) + ' ' + VERSAO.slice(11);
 
 /* ===== ESCALA 2x2 =====
@@ -176,20 +185,20 @@ const PADRAO = {
 Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; });
 
 /* ===== LISTAS DE ESCOLHA (Elaborado por / Cliente) ===== */
-const NOME_PADRAO = 'Ahamed';
+const NOME_PADRAO = 'AHAMED';
 const LISTAS = {
-  nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: [NOME_PADRAO] },
+  nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: [NOME_PADRAO], maiusc: true },
   cli:  { tit: 'Cliente', key: 'passagemClientes', padrao: ['SYNGENTA', 'ALBAUGH', 'FMC'], maiusc: true, vazio: true, add: 'Adicionar outro cliente' },
   cor:  { tit: 'Cor', key: 'passagemCores', padrao: ['Cinza', 'Natural', 'Branco'], vazio: true, add: 'Adicionar outra cor' },
   minj: { tit: 'Modelo – Injeção', key: 'passagemModInj', padrao: ['63 mm 12 cavidades', '45 mm 12 cavidades', '63 mm 4 cavidades'], vazio: true, add: 'Adicionar outro modelo' },
   mins: { tit: 'Modelo – Inserção', key: 'passagemModIns', padrao: ['45 mm colada', '63 mm colada'], vazio: true, add: 'Adicionar outro modelo' },
   mgra: { tit: 'Modelo – Gravação', key: 'passagemModGrav', padrao: ['63 mm FMC QR-CODE'], vazio: true, add: 'Adicionar outro modelo' },
 };
-if (dados._nome === 'Ahmed') delete dados._nome;
+if (['Ahmed', 'Ahamed'].includes(dados._nome)) delete dados._nome;
 function itens(t) {
   let a = [];
   try { a = JSON.parse(localStorage.getItem(LISTAS[t].key)) || []; } catch (e) {}
-  a = a.filter(n => n && n !== 'Ahmed');
+  a = a.filter(n => n && n !== 'Ahmed' && n !== 'Ahamed');
   LISTAS[t].padrao.slice().reverse().forEach(p => { if (!a.includes(p)) a.unshift(p); });
   return a;
 }
@@ -229,7 +238,13 @@ function tx(id, tit, sec, a = '', k = 'tx', c = '') { reg(sec, tit, id); const v
   return `<td class="ed ${cl}" data-id="${id}" data-k="${k}" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
 const nm = t => `<td class="nm">${t}</td>`;
 const bar = (t, n) => `<tr><td class="bar" colspan="${n}">${t}</td></tr>`;
-const cols = w => { const t = w.reduce((a, b) => a + b, 0); return `<colgroup>${w.map(x => `<col style="width:${(x / t * 100).toFixed(3)}%">`).join('')}</colgroup>`; };
+const LARG = 1288;   // largura útil da folha em pixels
+const cols = w => {
+  const t = w.reduce((a, b) => a + b, 0), exato = w.map(x => x / t * LARG), px = exato.map(Math.floor);
+  let falta = LARG - px.reduce((a, b) => a + b, 0);
+  exato.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (falta-- > 0) px[i]++; });
+  return `<colgroup>${px.map(x => `<col style="width:${x}px">`).join('')}</colgroup>`;
+};
 
 /* ===== MONTA A FOLHA (igual à planilha) ===== */
 function montar() {
@@ -237,9 +252,9 @@ function montar() {
   const t = turnoAtual();
   const nome = dados._nome || NOME_PADRAO;
   let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
-    <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem Turma ${t.turma}</td></tr>
+    <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem de Turno</td></tr>
     <tr><td class="dt" style="border-right:none">Data: <b>${t.dataTxt}</b></td>
-    <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.noite ? 'Noite' : 'Dia'}</b></td>
+    <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.turma}</b></td>
     <td class="dt ed nome" style="border-left:none" data-k="nome" data-t="Elaborado por">Elaborado por: <b>${esc(nome)}</b></td></tr></table>`;
 
   // MOAGEM
@@ -394,7 +409,7 @@ window.addEventListener('resize', ajustar);
 /* ===== COMPARTILHAR ===== */
 function textoPassagem() {
   const t = turnoAtual(), ic = v => v === 'OK' ? '🟢' : v === 'NOK' ? '🔴' : v === 'ATENÇÃO' ? '🟡' : '';
-  const L = [`*Passagem Turma ${t.turma}*`, `Data: ${t.dataTxt}`]; let sec = '';
+  const L = [`*Passagem de Turno – Turno ${t.turma}*`, `Data: ${t.dataTxt}`]; let sec = '';
   LISTA.forEach(({ sec: s, nome, id }) => {
     const v = val(id); if (!v || FIXOS.test(id)) return;
     if (s !== sec) { L.push('', `*${s.toUpperCase()}*`); sec = s; }
@@ -415,13 +430,12 @@ function abrirExportar() { document.getElementById('ovEx').classList.add('show')
 let modoImg = 'whats';
 async function gerarImagem() {
   const box = document.getElementById('exp');
-  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:none;background:#fff">' +
+  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1289px;border:none;background:#fff">' +
     document.getElementById('sheet').innerHTML + '</div>';
   const el = document.getElementById('sheetExp');
   try { await document.fonts.ready; } catch (e) {}
   // WhatsApp: 1600 pixels no lado maior (é o tamanho que ele não reduz, fica nítido); galeria: o dobro
-  const lado = modoImg === 'galeria' ? 3200 : 1600;
-  const esc2 = lado / Math.max(el.offsetWidth, el.offsetHeight);
+  const esc2 = modoImg === 'galeria' ? 2 : 1;   // escala inteira: nenhuma linha "meio pixel"
   const canvas = await html2canvas(el, { scale: esc2, backgroundColor: '#ffffff', logging: false });
   box.innerHTML = '';
   return canvas.toDataURL('image/png');
@@ -486,7 +500,7 @@ async function exportarPDF() {
   let b64, nome = nomeArquivo().replace('.png', '.pdf');
   try {
     const box = document.getElementById('exp');
-    box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:none;background:#fff">' +
+    box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1289px;border:none;background:#fff">' +
       document.getElementById('sheet').innerHTML + '</div>';
     const el = document.getElementById('sheetExp');
     try { await document.fonts.ready; } catch (e) {}
