@@ -19,11 +19,10 @@
   .folha th{background:#f2f2f2;font-weight:700}
   td.nm{background:#f2f2f2;font-weight:700}
   .folha td.bar{background:#000;color:#fff;font-weight:700;font-size:1.18em;height:calc(1.5em * var(--rh,1))}
-  .folha td.tit{font-weight:700;font-size:1.65em;border-bottom:none;height:calc(1.45em * var(--rh,1));letter-spacing:.01em}
-  .folha td.dt{font-size:1.3em;border-top:none;height:calc(1.55em * var(--rh,1));color:#222}
+  .folha td.tit{font-weight:700;font-size:2em;border-bottom:none;height:calc(1.45em * var(--rh,1));letter-spacing:.01em}
+  .folha td.dt{font-size:1.6em;border-top:none;height:calc(1.6em * var(--rh,1));color:#222}
   .folha td.dt b{color:#000}
-  .folha td.nome b{text-decoration:underline;text-decoration-color:#00adee;text-underline-offset:.15em}
-  .faixa{display:flex;height:9px}
+    .faixa{display:flex;height:9px}
   /* na imagem: linhas simples (sem linha dupla) */
   .folha.x table{border-collapse:separate;border-spacing:0;border-top:1px solid #000;border-left:1px solid #000}
   .folha.x td,.folha.x th{border-width:0 1px 1px 0}
@@ -115,7 +114,8 @@
 <div class="ov" id="ovEx" onclick="if(event.target===this)fechar()">
   <div class="sh">
     <h3>Compartilhar passagem</h3>
-    <button class="opt" style="background:#25d366;color:#fff" onclick="fechar();exportarImagem('whats')">Enviar no WhatsApp</button>
+    <button class="opt" style="background:#25d366;color:#fff" onclick="fechar();exportarImagem('whats')">WhatsApp – Imagem</button>
+    <button class="opt" style="background:#128c7e;color:#fff" onclick="fechar();exportarPDF()">WhatsApp – PDF<br><small style="font-weight:400">qualidade máxima, ótimo para ampliar</small></button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();exportarImagem('galeria')">Salvar na galeria</button>
   </div>
 </div>
@@ -137,7 +137,7 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = '08/12 19:02';
+const VERSAO = '08/12 23:35';
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -234,7 +234,7 @@ function montar() {
   let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
     <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem Turma ${t.turma}</td></tr>
     <tr><td class="dt" style="border-right:none">Data: <b>${t.dataTxt}</b></td>
-    <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.noite ? 'Noite · 18h às 06h' : 'Dia · 06h às 18h'}</b></td>
+    <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.noite ? 'Noite' : 'Dia'}</b></td>
     <td class="dt ed nome" style="border-left:none" data-k="nome" data-t="Elaborado por">Elaborado por: <b>${esc(nome)}</b></td></tr></table>`;
 
   // MOAGEM
@@ -452,6 +452,47 @@ async function exportarImagem(modo) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+}
+
+/* ===== PDF (não perde qualidade no WhatsApp) ===== */
+function pdfDeJpeg(b64, w, h) {
+  const jpg = atob(b64), pw = 595.28, ph = pw * h / w, f = n => n.toFixed(2);
+  const cont = `q ${f(pw)} 0 0 ${f(ph)} 0 0 cm /Im0 Do Q`;
+  const objs = [null,
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pw)} ${f(ph)}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`,
+    `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`];
+  let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const off = [];
+  for (let i = 1; i <= 5; i++) { off[i] = out.length; out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+  const x = out.length;
+  out += 'xref\n0 6\n0000000000 65535 f \n' + off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+         `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  return btoa(out);
+}
+async function exportarPDF() {
+  toast('Gerando PDF…');
+  await new Promise(r => setTimeout(r, 60));
+  let b64, nome = nomeArquivo().replace('.png', '.pdf');
+  try {
+    const box = document.getElementById('exp');
+    box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:17px;--rh:1;--bw:1px;font-size:17px;width:1290px;border:none;background:#fff">' +
+      document.getElementById('sheet').innerHTML + '</div>';
+    const el = document.getElementById('sheetExp');
+    const canvas = await html2canvas(el, { scale: 3, backgroundColor: '#ffffff', logging: false });
+    box.innerHTML = '';
+    b64 = pdfDeJpeg(canvas.toDataURL('image/jpeg', 0.93).split(',')[1], canvas.width, canvas.height);
+  } catch (e) { toast('Não consegui gerar o PDF'); return; }
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share) {
+    try {
+      const r = await P.Filesystem.writeFile({ path: nome, data: b64, directory: 'CACHE' });
+      await P.Share.share({ title: nome, files: [r.uri], dialogTitle: 'Enviar PDF da passagem' });
+    } catch (e) {}
+    return;
+  }
+  const a = document.createElement('a'); a.href = 'data:application/pdf;base64,' + b64; a.download = nome; a.click();
 }
 
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
