@@ -151,8 +151,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0003';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '08/12 23:45';     // dia e hora em que foi publicada
+const VERSAO = 'v0004';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '08/12 23:52';     // dia e hora em que foi publicada
 
 /* ===== ESCALA 2x2 =====
    Dia 06h–18h: A e C | Noite 18h–06h: B e D
@@ -436,7 +436,7 @@ async function gerarImagem() {
   const el = document.getElementById('sheetExp');
   try { await document.fonts.ready; } catch (e) {}
   // WhatsApp: 1600 pixels no lado maior (é o tamanho que ele não reduz, fica nítido); galeria: o dobro
-  const esc2 = modoImg === 'galeria' ? 2 : 1;   // escala inteira: nenhuma linha "meio pixel"
+  const esc2 = 2;   // gera no dobro; o WhatsApp diminui e a letra chega limpa (testado)
   const canvas = await html2canvas(el, { scale: esc2, backgroundColor: '#ffffff', logging: false });
   box.innerHTML = '';
   return canvas.toDataURL('image/png');
