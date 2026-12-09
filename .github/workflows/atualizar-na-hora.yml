@@ -1,0 +1,20 @@
+name: Atualizar folha na hora
+
+# Toda vez que a folha muda, limpa a copia guardada no jsDelivr
+# para os celulares pegarem a versao nova assim que abrirem o app.
+on:
+  push:
+    paths:
+      - www/**
+  workflow_dispatch:
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Limpar copia antiga
+        run: |
+          for i in 1 2 3; do
+            curl -s "https://purge.jsdelivr.net/gh/TRIMMERCL/passagem-turno@main/www/folha.html" && break
+            sleep 5
+          done
