@@ -219,7 +219,7 @@
   <div class="sh">
     <h3>☁️ Celulares ligados</h3>
     <div style="font-size:15px;line-height:1.6">Situação: <b id="cfgEstado"></b><br>Código deste celular: <b id="cfgAparelho"></b></div>
-    <div style="font-size:13px;font-weight:700;color:#666;margin:12px 0 6px;text-transform:uppercase">Celulares que usam o app</div>
+    <div style="font-size:13px;font-weight:700;color:#666;margin:12px 0 6px;text-transform:uppercase">Celulares conectados</div>
     <div id="cfLista" style="max-height:45vh;overflow:auto"></div>
     <div id="cfgTokenBox" style="margin-top:10px">
       <div style="font-size:13px;color:#666;margin-bottom:4px">Chave do GitHub (só se o APK não veio com ela):</div>
@@ -247,8 +247,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0017';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 18:01';     // dia e hora em que foi publicada
+const VERSAO = 'v0018';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 18:05';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -550,8 +550,9 @@ async function listarAparelhos() {
     const arqs = ((t.data && t.data.tree) || []).filter(x => /^aparelhos\/[^/]+\.json$/.test(x.path));
     const lista = [];
     for (const a of arqs) { const b = await gh('GET', '/git/blobs/' + a.sha); if (b.status === 200) { try { lista.push(JSON.parse(b64.para(b.data.content))); } catch (e) {} } }
-    lista.sort((x, y) => y.vistoEm - x.vistoEm);
-    el.innerHTML = lista.length ? lista.map(a => `<div class="hitem" style="cursor:default"><span><b>${esc(a.coordenador)}</b>${a.aparelho === idAparelho() ? ' <small>(este celular)</small>' : ''}<br><small>${esc(a.modelo)} · código ${esc(a.aparelho)}</small></span><span style="font-size:13px;white-space:nowrap">${quandoFoi(a.vistoEm)}</span></div>`).join('')
+    lista.sort((x, y) => (x.coordenador || '').localeCompare(y.coordenador || ''));
+    el.innerHTML = lista.length ? `<div style="font-size:14px;color:#555;margin-bottom:6px">${lista.length} celula${lista.length > 1 ? 'res' : 'r'} conectado${lista.length > 1 ? 's' : ''}</div>` +
+      lista.map(a => `<div class="hitem" style="cursor:default"><span>✅ <b>${esc(a.coordenador)}</b>${a.aparelho === idAparelho() ? ' <small>(este celular)</small>' : ''}</span></div>`).join('')
       : '<div class="hvazio">Nenhum celular registrado ainda.</div>';
   } catch (e) { el.innerHTML = '<div class="hvazio">Sem internet para buscar a lista.</div>'; }
 }
