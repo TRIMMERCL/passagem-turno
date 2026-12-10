@@ -219,6 +219,8 @@
   <div class="sh">
     <h3>☁️ Celulares ligados</h3>
     <div style="font-size:15px;line-height:1.6">Situação: <b id="cfgEstado"></b><br>Código deste celular: <b id="cfgAparelho"></b></div>
+    <div style="font-size:13px;font-weight:700;color:#666;margin:12px 0 6px;text-transform:uppercase">Celulares que usam o app</div>
+    <div id="cfLista" style="max-height:45vh;overflow:auto"></div>
     <div id="cfgTokenBox" style="margin-top:10px">
       <div style="font-size:13px;color:#666;margin-bottom:4px">Chave do GitHub (só se o APK não veio com ela):</div>
       <input id="cfgToken" type="text" placeholder="github_pat_..." style="min-height:auto">
@@ -245,8 +247,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0016';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 17:57';     // dia e hora em que foi publicada
+const VERSAO = 'v0017';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 18:01';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -510,12 +512,57 @@ async function baixarDosOutros() {          // traz as passagens dos outros celu
     return true;
   } catch (e) { mostrarSync('☁️ sem internet'); return false; }
 }
+/* ===== LISTA DE CELULARES LIGADOS =====
+   Cada celular se apresenta sozinho no GitHub (arquivo aparelhos/<código>.json) quando o app abre,
+   a cada 5 minutos com o app aberto e quando troca o coordenador. Assim a tela "Celulares ligados"
+   mostra todo mundo que instalou, com o nome e quando foi visto por último. */
+function modeloCelular() {
+  const m = navigator.userAgent.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);
+  return m ? m[1].trim() : 'celular';
+}
+let registrando = false;
+async function registrarAparelho() {
+  if (registrando || !chaveGitHub()) return;
+  registrando = true;
+  try {
+    const caminho = `/contents/aparelhos/${idAparelho()}.json`;
+    const info = { aparelho: idAparelho(), coordenador: coordenador() || '(sem nome)', modelo: modeloCelular(), versao: VERSAO_TXT, vistoEm: Date.now() };
+    const corpo = sha => Object.assign({ message: `Celular ${idAparelho()} (${info.coordenador})`, content: b64.de(JSON.stringify(info)) }, sha ? { sha } : {});
+    let r = await gh('PUT', caminho, corpo(localStorage.getItem('shaAparelho')));
+    if (r.status === 409 || r.status === 422) { const g = await gh('GET', caminho); r = await gh('PUT', caminho, corpo(g.data && g.data.sha)); }
+    if (r.status === 200 || r.status === 201) localStorage.setItem('shaAparelho', r.data.content.sha);
+  } catch (e) {} finally { registrando = false; }
+}
+function quandoFoi(ms) {
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 10) return '🟢 agora';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60); if (h < 24) return `há ${h} h`;
+  const d = new Date(ms); return 'em ' + d.toLocaleDateString('pt-BR').slice(0, 5);
+}
+async function listarAparelhos() {
+  const el = document.getElementById('cfLista'); if (!el) return;
+  if (!chaveGitHub()) { el.innerHTML = '<div class="hvazio">Sem a chave do GitHub.</div>'; return; }
+  el.innerHTML = '<div class="hvazio">Buscando celulares…</div>';
+  try {
+    await registrarAparelho();
+    const t = await gh('GET', '/git/trees/main?recursive=1');
+    const arqs = ((t.data && t.data.tree) || []).filter(x => /^aparelhos\/[^/]+\.json$/.test(x.path));
+    const lista = [];
+    for (const a of arqs) { const b = await gh('GET', '/git/blobs/' + a.sha); if (b.status === 200) { try { lista.push(JSON.parse(b64.para(b.data.content))); } catch (e) {} } }
+    lista.sort((x, y) => y.vistoEm - x.vistoEm);
+    el.innerHTML = lista.length ? lista.map(a => `<div class="hitem" style="cursor:default"><span><b>${esc(a.coordenador)}</b>${a.aparelho === idAparelho() ? ' <small>(este celular)</small>' : ''}<br><small>${esc(a.modelo)} · código ${esc(a.aparelho)}</small></span><span style="font-size:13px;white-space:nowrap">${quandoFoi(a.vistoEm)}</span></div>`).join('')
+      : '<div class="hvazio">Nenhum celular registrado ainda.</div>';
+  } catch (e) { el.innerHTML = '<div class="hvazio">Sem internet para buscar a lista.</div>'; }
+}
+
 function abrirConfigSync() {
   document.getElementById('cfgAparelho').textContent = idAparelho();
   document.getElementById('cfgEstado').textContent = estadoSync || (chaveGitHub() ? '☁️ pronto' : '☁️ sem chave');
   document.getElementById('cfgToken').value = localStorage.getItem('passagemToken') || '';
   document.getElementById('cfgTokenBox').style.display = window.PASSAGEM_TOKEN ? 'none' : '';
   document.getElementById('ovCfg').classList.add('show');
+  listarAparelhos();
 }
 async function sincronizarAgora() {
   const v = document.getElementById('cfgToken').value.trim();
@@ -523,6 +570,7 @@ async function sincronizarAgora() {
   document.getElementById('cfgEstado').textContent = 'sincronizando…';
   guardarNoHistorico(); await enviarPendentes(); await baixarDosOutros();
   document.getElementById('cfgEstado').textContent = estadoSync;
+  listarAparelhos();
 }
 
 /* ===== HISTÓRICO DE PASSAGENS =====
@@ -818,7 +866,7 @@ const coordenador = () => localStorage.getItem('coordenador') || '';
 const nomeAtual = () => dados._nome || coordenador() || NOME_PADRAO;
 function escolherCoordenador(primeiraVez) {
   abrirLista('nome', coordenador(), v => {
-    localStorage.setItem('coordenador', v);
+    localStorage.setItem('coordenador', v); registrarAparelho();
     if (dados._nome === v) delete dados._nome;
     salvarDados(); montar(); toast('👤 Este celular é de ' + v);
   }, primeiraVez ? 'Quem usa este celular?' : 'Coordenador deste celular');
@@ -1116,7 +1164,8 @@ function toast(m) { const t = document.getElementById('toast'); t.textContent = 
 document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT;
 medirEncolhimento();
 montar(); ajustar();
-lerHistorico().then(() => { guardarNoHistorico(); enviarPendentes(); baixarDosOutros(); });
+lerHistorico().then(() => { guardarNoHistorico(); enviarPendentes(); baixarDosOutros(); registrarAparelho(); });
+setInterval(() => { if (!document.hidden) registrarAparelho(); }, 5 * 60000);
 desenharCadeado();
 if (!coordenador()) setTimeout(() => escolherCoordenador(true), 400);
 avisoChave();
