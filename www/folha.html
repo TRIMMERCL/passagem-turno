@@ -246,8 +246,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0012';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 12:22';     // dia e hora em que foi publicada
+const VERSAO = 'v0013';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 13:16';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -299,20 +299,22 @@ const PADRAO = {
 Object.entries(PADRAO).forEach(([k, v]) => { if (!(k in dados)) dados[k] = v; });
 
 /* ===== LISTAS DE ESCOLHA (Elaborado por / Cliente) ===== */
-const NOME_PADRAO = 'AHAMED';
+const NOME_PADRAO = 'AHAMED BALLOUT';
+const COORDENADORES = ['AHAMED BALLOUT', 'JUAN TEBERGA', 'LUCAS WILLIAM', 'DAVID MARTINS'];
 const LISTAS = {
-  nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: [NOME_PADRAO], maiusc: true },
+  nome: { tit: 'Elaborado por', key: 'passagemNomes', padrao: COORDENADORES, maiusc: true },
   cli:  { tit: 'Cliente', key: 'passagemClientes', padrao: ['SYNGENTA', 'ALBAUGH', 'FMC'], maiusc: true, vazio: true, add: 'Adicionar outro cliente' },
   cor:  { tit: 'Cor', key: 'passagemCores', padrao: ['Cinza', 'Natural', 'Branco'], vazio: true, add: 'Adicionar outra cor' },
   minj: { tit: 'Modelo – Injeção', key: 'passagemModInj', padrao: ['63 mm 12 cavidades', '45 mm 12 cavidades', '63 mm 4 cavidades'], vazio: true, add: 'Adicionar outro modelo' },
   mins: { tit: 'Modelo – Inserção', key: 'passagemModIns', padrao: ['45 mm colada', '63 mm colada'], vazio: true, add: 'Adicionar outro modelo' },
   mgra: { tit: 'Modelo – Gravação', key: 'passagemModGrav', padrao: ['63 mm FMC QR-CODE'], vazio: true, add: 'Adicionar outro modelo' },
 };
-if (['Ahmed', 'Ahamed'].includes(dados._nome)) delete dados._nome;
+if (['Ahmed', 'Ahamed', 'AHAMED'].includes(dados._nome)) delete dados._nome;
+try { if (['AHAMED', 'Ahamed'].includes(localStorage.getItem('coordenador'))) localStorage.setItem('coordenador', 'AHAMED BALLOUT'); } catch (e) {}
 function itens(t) {
   let a = [];
   try { a = JSON.parse(localStorage.getItem(LISTAS[t].key)) || []; } catch (e) {}
-  a = a.filter(n => n && n !== 'Ahmed' && n !== 'Ahamed');
+  a = a.filter(n => n && !['Ahmed', 'Ahamed', 'AHAMED'].includes(n));
   LISTAS[t].padrao.slice().reverse().forEach(p => { if (!a.includes(p)) a.unshift(p); });
   return a;
 }
@@ -406,7 +408,8 @@ function textoEmail() {
     `A passagem completa está no Excel em anexo.\n\nAtenciosamente,\n${nome}`;
   return { assunto, corpo };
 }
-const emailsSalvos = () => (localStorage.getItem('passagemEmails') || '').split(/[,;\s]+/).filter(e => e.includes('@'));
+const EMAIL_PADRAO = 'Ahamed.Ballout@campolimpoplasticos.com.br';
+const emailsSalvos = () => (localStorage.getItem('passagemEmails') ?? EMAIL_PADRAO).split(/[,;\s]+/).filter(e => e.includes('@'));
 async function enviarEmail() {
   toast('Montando o Excel…');
   let b64x;
@@ -655,7 +658,7 @@ function montar() {
   const t = vendo ? vendo : turnoAtual();
   const nome = vendo ? (vendo.nome || vendo.dados._nome || NOME_PADRAO) : nomeAtual();
   let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
-    <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem de Turno</td></tr>
+    <table>${cols([34,20,46])}<tr><td class="tit" colspan="3">Passagem de Turno</td></tr>
     <tr><td class="dt" style="border-right:none">Data: <b>${t.dataTxt}</b></td>
     <td class="dt" style="border-left:none;border-right:none">Turno: <b>${t.turma}</b></td>
     <td class="dt ed nome" style="border-left:none" data-k="nome" data-t="Elaborado por">Elaborado por: <b>${esc(nome)}</b></td></tr></table>`;
