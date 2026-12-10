@@ -251,8 +251,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0020';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 18:38';     // dia e hora em que foi publicada
+const VERSAO = 'v0021';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 18:41';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -455,6 +455,8 @@ function salvarEmails() {
    (um arquivo por passagem: passagens/2026-12/2026-12-10-C-ab12cd.json) e baixa as dos outros.
    Assim todo mundo vê o mesmo histórico. Sem internet, guarda e manda depois. */
 const REPO_DADOS = 'TRIMMERCL/passagem-turno-dados';
+const CELULARES_FORA = ['g0l2vj'];   // celulares de teste: não aparecem para os outros e não mandam nada
+const celularFora = () => CELULARES_FORA.includes(idAparelho());
 function chaveGitHub() { return (window.PASSAGEM_TOKEN || localStorage.getItem('passagemToken') || '').trim(); }
 function idAparelho() {                       // código curto que identifica este celular
   let id = localStorage.getItem('aparelhoId');
@@ -481,7 +483,8 @@ const salvarPendentes = () => localStorage.setItem('syncPendentes', JSON.stringi
 let estadoSync = '';
 function mostrarSync(txt) { estadoSync = txt; const v = document.getElementById('versao'); if (v) v.dataset.sync = txt; atualizarLinhaVersao(); }
 let timerSync = null, enviando = false;
-function agendarEnvio(chave) { if (chave) { pendentes.add(chave); salvarPendentes(); } clearTimeout(timerSync); timerSync = setTimeout(enviarPendentes, 4000); }
+function agendarEnvio(chave) {
+  if (celularFora()) return; if (chave) { pendentes.add(chave); salvarPendentes(); } clearTimeout(timerSync); timerSync = setTimeout(enviarPendentes, 4000); }
 async function enviarPendentes() {
   if (enviando || !pendentes.size) { if (!pendentes.size && chaveGitHub()) mostrarSync('☁️ sincronizado'); return; }
   if (!chaveGitHub()) { mostrarSync('☁️ sem chave'); return; }
@@ -514,6 +517,7 @@ async function baixarDosOutros() {          // traz as passagens dos outros celu
     for (const it of (t.data.tree || [])) {
       const m = it.path.match(/^passagens\/\d{4}-\d{2}\/(.+)\.json$/); if (!m || it.type !== 'blob') continue;
       const chave = m[1], local = historico[chave];
+      if (CELULARES_FORA.some(c => chave.includes('-' + c))) continue;
       if (local && (local._sha === it.sha || pendentes.has(chave))) continue;   // já tenho, ou é minha e ainda vai subir
       const b = await gh('GET', '/git/blobs/' + it.sha);
       if (b.status !== 200) continue;
@@ -535,7 +539,7 @@ function modeloCelular() {
 }
 let registrando = false;
 async function registrarAparelho() {
-  if (registrando || !chaveGitHub()) return;
+  if (registrando || !chaveGitHub() || celularFora()) return;
   registrando = true;
   try {
     const caminho = `/contents/aparelhos/${idAparelho()}.json`;
@@ -560,7 +564,7 @@ async function listarAparelhos() {
   try {
     await registrarAparelho();
     const t = await gh('GET', '/git/trees/main?recursive=1');
-    const arqs = ((t.data && t.data.tree) || []).filter(x => /^aparelhos\/[^/]+\.json$/.test(x.path));
+    const arqs = ((t.data && t.data.tree) || []).filter(x => /^aparelhos\/[^/]+\.json$/.test(x.path) && !CELULARES_FORA.some(c => x.path === `aparelhos/${c}.json`));
     const lista = [];
     for (const a of arqs) { const b = await gh('GET', '/git/blobs/' + a.sha); if (b.status === 200) { try { lista.push(JSON.parse(b64.para(b.data.content))); } catch (e) {} } }
     lista.sort((x, y) => (x.coordenador || '').localeCompare(y.coordenador || ''));
@@ -647,7 +651,7 @@ async function abrirHistorico() {
 function contarNOK(d) { return Object.keys(d).filter(k => d[k] === 'NOK').length; }
 function desenharHistorico() {
   const ordem = p => p.iso + (p.noite ? 'b' : 'a');
-  const lista = Object.values(historico).sort((a, b) => ordem(b).localeCompare(ordem(a)));
+  const lista = Object.values(historico).filter(p => celularFora() || !CELULARES_FORA.includes(p.aparelho)).sort((a, b) => ordem(b).localeCompare(ordem(a)));
   const el = document.getElementById('hLista');
   if (histNivel === 'meses') {
     document.getElementById('hTit').textContent = 'Histórico';
