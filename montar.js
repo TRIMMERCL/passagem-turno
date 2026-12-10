@@ -38,4 +38,8 @@ public class MainActivity extends BridgeActivity {
 }
 `);
 
+// chave do GitHub de dados: vem de segredo/token.txt (arquivo que NÃO vai para o GitHub)
+const tk=path.join(R,'segredo/token.txt');
+fs.writeFileSync(path.join(R,'www/segredo.js'), fs.existsSync(tk) ? 'window.PASSAGEM_TOKEN='+JSON.stringify(fs.readFileSync(tk,'utf8').trim())+';\n' : '');
+
 run('npx cap sync android');

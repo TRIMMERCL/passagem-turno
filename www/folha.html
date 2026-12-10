@@ -176,6 +176,20 @@
   <div class="sh">
     <h3>Menu</h3>
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
+  </div>
+</div>
+
+<!-- configuração da sincronização -->
+<div class="ov" id="ovCfg" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3>☁️ Celulares ligados</h3>
+    <div style="font-size:15px;line-height:1.6">Situação: <b id="cfgEstado"></b><br>Código deste celular: <b id="cfgAparelho"></b></div>
+    <div id="cfgTokenBox" style="margin-top:10px">
+      <div style="font-size:13px;color:#666;margin-bottom:4px">Chave do GitHub (só se o APK não veio com ela):</div>
+      <input id="cfgToken" type="text" placeholder="github_pat_..." style="min-height:auto">
+    </div>
+    <div class="row"><button class="b" onclick="fechar()">Fechar</button><button class="b p" onclick="sincronizarAgora()">Sincronizar agora</button></div>
   </div>
 </div>
 
@@ -193,11 +207,12 @@
 
 <div class="toast" id="toast"></div>
 <script src="html2canvas.min.js"></script>
+<script src="segredo.js" onerror="0"></script>
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0009';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '09/12 00:37';     // dia e hora em que foi publicada
+const VERSAO = 'v0010';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 11:31';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -289,6 +304,96 @@ function addItem() {
 }
 function apagarItem(i) { const a = itens(lista.t); a.splice(i, 1); gravarItens(lista.t, a); abrirLista(lista.t, lista.atual, lista.cb); }
 
+/* ===== CELULARES LIGADOS (sincronização pelo GitHub privado) =====
+   Cada celular manda as SUAS passagens para o repositório privado "passagem-turno-dados"
+   (um arquivo por passagem: passagens/2026-12/2026-12-10-C-ab12cd.json) e baixa as dos outros.
+   Assim todo mundo vê o mesmo histórico. Sem internet, guarda e manda depois. */
+const REPO_DADOS = 'TRIMMERCL/passagem-turno-dados';
+function chaveGitHub() { return (window.PASSAGEM_TOKEN || localStorage.getItem('passagemToken') || '').trim(); }
+function idAparelho() {                       // código curto que identifica este celular
+  let id = localStorage.getItem('aparelhoId');
+  if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem('aparelhoId', id); }
+  return id;
+}
+const b64 = { de: t => btoa(unescape(encodeURIComponent(t))), para: b => decodeURIComponent(escape(atob(b.replace(/\s/g, '')))) };
+async function gh(method, caminho, corpo) {   // conversa com o GitHub usando a chave
+  const url = 'https://api.github.com/repos/' + REPO_DADOS + caminho;
+  const h = { Authorization: 'Bearer ' + chaveGitHub(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (N) {
+    if (corpo) h['Content-Type'] = 'application/json';
+    const r = await N.request({ url, method, headers: h, data: corpo, connectTimeout: 10000, readTimeout: 15000 });
+    let d = r.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) {} }
+    return { status: r.status, data: d };
+  }
+  const r = await fetch(url, { method, headers: Object.assign(corpo ? { 'Content-Type': 'application/json' } : {}, h), body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store' });
+  let d = null; try { d = await r.json(); } catch (e) {}
+  return { status: r.status, data: d };
+}
+let pendentes = new Set(JSON.parse(localStorage.getItem('syncPendentes') || '[]'));
+const salvarPendentes = () => localStorage.setItem('syncPendentes', JSON.stringify([...pendentes]));
+let estadoSync = '';
+function mostrarSync(txt) { estadoSync = txt; const v = document.getElementById('versao'); if (v) v.dataset.sync = txt; atualizarLinhaVersao(); }
+let timerSync = null, enviando = false;
+function agendarEnvio(chave) { if (chave) { pendentes.add(chave); salvarPendentes(); } clearTimeout(timerSync); timerSync = setTimeout(enviarPendentes, 4000); }
+async function enviarPendentes() {
+  if (enviando || !pendentes.size) { if (!pendentes.size && chaveGitHub()) mostrarSync('☁️ sincronizado'); return; }
+  if (!chaveGitHub()) { mostrarSync('☁️ sem chave'); return; }
+  enviando = true;
+  try {
+    for (const chave of [...pendentes]) {
+      const p = historico[chave]; if (!p) { pendentes.delete(chave); continue; }
+      const caminho = `/contents/passagens/${p.iso.slice(0, 7)}/${chave}.json`;
+      const corpoBase = { message: `Passagem ${p.dataTxt} turno ${p.turma} (${p.dados._nome || NOME_PADRAO})`, content: b64.de(JSON.stringify(p)) };
+      let r = await gh('PUT', caminho, Object.assign({}, corpoBase, p._sha ? { sha: p._sha } : {}));
+      if (r.status === 409 || r.status === 422) {          // a versão no GitHub mudou: pega a atual e tenta de novo
+        const g = await gh('GET', caminho);
+        r = await gh('PUT', caminho, Object.assign({}, corpoBase, g.data && g.data.sha ? { sha: g.data.sha } : {}));
+      }
+      if (r.status === 200 || r.status === 201) { p._sha = r.data.content.sha; pendentes.delete(chave); salvarPendentes(); gravarHistorico(); }
+      else if (r.status === 401 || r.status === 403 || r.status === 404) { mostrarSync('☁️ chave sem acesso (' + r.status + ')'); break; }
+      else throw new Error('erro ' + r.status);
+    }
+    mostrarSync(pendentes.size ? `☁️ ${pendentes.size} esperando internet` : '☁️ sincronizado');
+  } catch (e) { mostrarSync(`☁️ ${pendentes.size} esperando internet`); }
+  finally { enviando = false; }
+}
+async function baixarDosOutros() {          // traz as passagens dos outros celulares
+  if (!chaveGitHub()) { mostrarSync('☁️ sem chave'); return false; }
+  try {
+    const t = await gh('GET', '/git/trees/main?recursive=1');
+    if (t.status === 404 || t.status === 409) return true;           // repositório ainda vazio
+    if (t.status !== 200) { mostrarSync('☁️ erro ' + t.status); return false; }
+    let mudou = false;
+    for (const it of (t.data.tree || [])) {
+      const m = it.path.match(/^passagens\/\d{4}-\d{2}\/(.+)\.json$/); if (!m || it.type !== 'blob') continue;
+      const chave = m[1], local = historico[chave];
+      if (local && (local._sha === it.sha || pendentes.has(chave))) continue;   // já tenho, ou é minha e ainda vai subir
+      const b = await gh('GET', '/git/blobs/' + it.sha);
+      if (b.status !== 200) continue;
+      const p = JSON.parse(b64.para(b.data.content)); p._sha = it.sha;
+      historico[chave] = p; mudou = true;
+    }
+    if (mudou) gravarHistorico();
+    if (!pendentes.size) mostrarSync('☁️ sincronizado');
+    return true;
+  } catch (e) { mostrarSync('☁️ sem internet'); return false; }
+}
+function abrirConfigSync() {
+  document.getElementById('cfgAparelho').textContent = idAparelho();
+  document.getElementById('cfgEstado').textContent = estadoSync || (chaveGitHub() ? '☁️ pronto' : '☁️ sem chave');
+  document.getElementById('cfgToken').value = localStorage.getItem('passagemToken') || '';
+  document.getElementById('cfgTokenBox').style.display = window.PASSAGEM_TOKEN ? 'none' : '';
+  document.getElementById('ovCfg').classList.add('show');
+}
+async function sincronizarAgora() {
+  const v = document.getElementById('cfgToken').value.trim();
+  if (!window.PASSAGEM_TOKEN) { if (v) localStorage.setItem('passagemToken', v); else localStorage.removeItem('passagemToken'); }
+  document.getElementById('cfgEstado').textContent = 'sincronizando…';
+  guardarNoHistorico(); await enviarPendentes(); await baixarDosOutros();
+  document.getElementById('cfgEstado').textContent = estadoSync;
+}
+
 /* ===== HISTÓRICO DE PASSAGENS =====
    Cada turno é guardado sozinho (data + turma), automaticamente, a cada mudança.
    Fica num arquivo dentro do celular (historico.json); se não der, na memória do app. */
@@ -302,6 +407,13 @@ async function lerHistorico() {
   try { if (FS()) { const r = await FS().readFile({ path: 'historico.json', directory: 'DATA', encoding: 'utf8' }); h = JSON.parse(r.data); } } catch (e) {}
   if (!h) { try { h = JSON.parse(localStorage.getItem('passagemHistorico')); } catch (e) {} }
   historico = Object.assign(h || {}, historico);
+  for (const k of Object.keys(historico)) {
+    if (/^\d{4}-\d{2}-\d{2}-[A-D]$/.test(k)) {
+      const nk = k + '-' + idAparelho();
+      historico[nk] = Object.assign(historico[k], { chave: nk, aparelho: idAparelho() }); delete historico[k];
+      pendentes.add(nk); salvarPendentes();
+    }
+  }
 }
 let timerHist = null;
 function gravarHistorico() {
@@ -315,9 +427,12 @@ function gravarHistorico() {
 function guardarNoHistorico() {
   if (vendo || !temDados()) return;
   const t = dados._turno ? turnoDaChave(dados._turno) : turnoAtual();
-  const chave = isoDe(t.dataTxt) + '-' + t.turma;
-  historico[chave] = { iso: isoDe(t.dataTxt), dataTxt: t.dataTxt, turma: t.turma, noite: t.noite, salvoEm: Date.now(), dados: JSON.parse(JSON.stringify(dados)) };
-  gravarHistorico();
+  const chave = isoDe(t.dataTxt) + '-' + t.turma + '-' + idAparelho();
+  const novo = JSON.stringify(dados);
+  if (historico[chave] && JSON.stringify(historico[chave].dados) === novo) return;   // nada mudou
+  historico[chave] = { chave, iso: isoDe(t.dataTxt), dataTxt: t.dataTxt, turma: t.turma, noite: t.noite, aparelho: idAparelho(),
+                       salvoEm: Date.now(), dados: JSON.parse(novo), _sha: historico[chave] && historico[chave]._sha };
+  gravarHistorico(); agendarEnvio(chave);
 }
 function turnoDaChave(ch) {      // "08/12/2026-D" -> { dataTxt, turma, noite }
   const [dataTxt, turma] = ch.split('-');
@@ -332,6 +447,8 @@ async function abrirHistorico() {
   await lerHistorico(); guardarNoHistorico();
   histNivel = 'meses'; desenharHistorico();
   document.getElementById('hist').classList.add('show');
+  enviarPendentes();
+  if (await baixarDosOutros()) desenharHistorico();
 }
 function contarNOK(d) { return Object.keys(d).filter(k => d[k] === 'NOK').length; }
 function desenharHistorico() {
@@ -351,7 +468,7 @@ function desenharHistorico() {
     lista.filter(p => p.iso.startsWith(histMes)).forEach(p => {
       if (p.iso !== dia) { dia = p.iso; const dt = new Date(p.iso + 'T12:00'); h += `<div class="hdia">${SEMANA[dt.getDay()]}, ${p.dataTxt.slice(0, 5)}</div>`; }
       const nok = contarNOK(p.dados), nome = p.dados._nome || NOME_PADRAO;
-      h += `<button class="hitem" onclick="abrirPassagem('${p.iso}-${p.turma}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}<br><small>Elaborado por ${esc(nome)}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
+      h += `<button class="hitem" onclick="abrirPassagem('${p.chave || (p.iso + '-' + p.turma)}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}<br><small>Elaborado por ${esc(nome)}${p.aparelho === idAparelho() ? ' (este celular)' : ''}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
     });
     el.innerHTML = h;
   }
@@ -689,7 +806,7 @@ function toast(m) { const t = document.getElementById('toast'); t.textContent = 
 document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT;
 medirEncolhimento();
 montar(); ajustar();
-lerHistorico().then(guardarNoHistorico);
+lerHistorico().then(() => { guardarNoHistorico(); enviarPendentes(); baixarDosOutros(); });
 try { document.fonts.ready.then(() => { medirEncolhimento(); ajustar(); }); } catch (e) {}
 try {
   const vista = localStorage.getItem('versaoVista');
@@ -737,7 +854,9 @@ async function buscarFolhaGitHub(ms) {
    1º caminho (sem limite de consultas): pergunta ao git qual é a versão mais nova e baixa exatamente ela.
    2º caminho (reserva): o caminho oficial do GitHub (tem limite de 60 consultas por hora). */
 let ultimaChecagem = 0;
-function statusVersao(txt) { document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT + (txt ? ' · ' + txt : ''); }
+let statusVer = '';
+function statusVersao(txt) { statusVer = txt; atualizarLinhaVersao(); }
+function atualizarLinhaVersao() { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão: ' + VERSAO_TXT + (statusVer ? ' · ' + statusVer : '') + (estadoSync ? '   ' + estadoSync : ''); }
 async function pedirTexto(url, ms) {
   const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
   if (N) {   // pedido feito pelo próprio Android (não tem as travas do navegador)
