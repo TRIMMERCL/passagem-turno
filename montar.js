@@ -11,7 +11,7 @@ if(!fs.existsSync(path.join(R,'android')))run('npx cap add android');
 const res=path.join(R,'recursos'),dst=path.join(R,'android/app/src/main/res');
 fs.readdirSync(res).forEach(d=>fs.readdirSync(path.join(res,d)).forEach(f=>cp(path.join(res,d,f),path.join(dst,d,f))));
 const bgc=path.join(dst,'values/ic_launcher_background.xml');
-if(fs.existsSync(bgc))fs.writeFileSync(bgc,'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n');
+if(fs.existsSync(bgc))fs.writeFileSync(bgc,'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111111</color>\n</resources>\n');
 
 // versao (sobe a cada build para instalar por cima)
 const gp=path.join(R,'android/app/build.gradle');

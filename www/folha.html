@@ -56,6 +56,16 @@
   .ctl{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));
        background:#fff;border-top:1px solid #ccc;z-index:20;font-family:system-ui,sans-serif}
   .ctl{flex-wrap:wrap}
+  .b.ic{flex:none;width:46px;padding:8px 0;display:grid;place-items:center}
+  .b.fz{background:#1e9e4a;color:#fff}
+  .b.fz.fin{background:#e8f5e9;color:#1e6b34;border:1px solid #9fd8a9}
+  .folha td.bar.ed{cursor:pointer}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+  .chip{flex:none;border:1px solid #ccc;background:#fff;border-radius:18px;padding:7px 12px;font-size:14px;font-weight:600;color:#333}
+  .chip.on{background:#111;color:#fff;border-color:#111}
+  .hrel{width:100%;border:none;border-radius:10px;background:#1e9e4a;color:#fff;font-weight:700;font-size:15px;padding:13px;margin-bottom:10px}
+  .sit{font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px;margin-left:6px}
+  .sit.f{background:#e8f5e9;color:#1e6b34}.sit.a{background:#fff3cd;color:#8a6400}
   #versao{flex-basis:100%;text-align:center;font:11px system-ui,sans-serif;color:#999;margin:-4px 0 -2px}
   html.travado,html.travado body{overflow:hidden;height:100%;overscroll-behavior:none;touch-action:manipulation}
   .b{flex:1;padding:12px 6px;border-radius:9px;border:none;font-size:14px;font-weight:700;background:#e6e6e6;color:#000}
@@ -92,7 +102,7 @@
   .sh .row{display:flex;gap:8px;margin-top:10px}
   .sh label{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:#c00;font-weight:700}
   .sh label input{width:22px;height:22px}
-  .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:20px;
+  .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:20px;
          font:14px system-ui,sans-serif;opacity:0;transition:opacity .3s;pointer-events:none;z-index:60}
   .toast.show{opacity:1}
 </style>
@@ -103,16 +113,17 @@
 
 <div class="aviso" id="aviso">
   <b>Começou um turno novo.</b> A folha ainda está com os dados da passagem anterior.
-  <button class="b p" onclick="limpar(true)">Começar passagem nova</button>
+  <button class="b p" onclick="novaPassagem(true)">Começar passagem nova</button>
   <button class="b" onclick="document.getElementById('aviso').style.display='none'">Agora não</button>
 </div>
 
 <div class="ctl">
   <div id="versao"></div>
-  <button class="b" id="bZoom" onclick="trocarZoom()">🔍 Ampliar</button>
-  <button class="b" onclick="limpar()">Limpar</button>
+  <button class="b ic" id="bLock" onclick="trocarCadeado()" aria-label="Cadeado"></button>
+  <button class="b ic" id="bZoom" onclick="trocarZoom()" aria-label="Ampliar">🔍</button>
+  <button class="b fz" id="bFin" onclick="finalizar()">✅ Finalizar</button>
   <button class="b p" onclick="abrirExportar()">Compartilhar</button>
-  <button class="b" style="flex:none;width:52px;font-size:22px;padding:8px 0" onclick="abrirMenu()">⋮</button>
+  <button class="b ic" style="font-size:22px" onclick="abrirMenu()">⋮</button>
 </div>
 
 <!-- seletor OK / NOK -->
@@ -172,11 +183,23 @@
     </div>
   </div>
 </div>
+<!-- confirmação -->
+<div class="ov" id="ovConf" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3 id="cfTit"></h3>
+    <div id="cfTxt" style="font-size:15px;line-height:1.45;max-height:50vh;overflow:auto"></div>
+    <div class="row"><button class="b" onclick="fechar()">Cancelar</button><button class="b p" id="cfBtn" onclick="confirmarOk()"></button></div>
+  </div>
+</div>
+
 <!-- menu dos 3 pontinhos -->
 <div class="ov" id="ovMenu" onclick="if(event.target===this)fechar()">
   <div class="sh">
     <h3>Menu</h3>
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();novaPassagem()">📄 Nova passagem</button>
+    <button class="opt" style="background:#e6e6e6" id="mReabrir" onclick="fechar();reabrir()">🔓 Reabrir passagem finalizada</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();escolherCoordenador()">👤 Coordenador deste celular</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails da passagem</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
   </div>
@@ -223,8 +246,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0011';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 12:05';     // dia e hora em que foi publicada
+const VERSAO = 'v0012';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 12:22';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -295,10 +318,10 @@ function itens(t) {
 }
 function gravarItens(t, a) { try { localStorage.setItem(LISTAS[t].key, JSON.stringify(a)); } catch (e) {} }
 let lista = null;   // { t, atual, cb }
-function abrirLista(t, atualV, cb) {
+function abrirLista(t, atualV, cb, titulo) {
   lista = { t, atual: atualV, cb };
   const L = LISTAS[t], a = itens(t);
-  document.getElementById('lsTit').textContent = L.tit;
+  document.getElementById('lsTit').textContent = titulo || L.tit;
   document.getElementById('lsItens').innerHTML = a.map((n, i) =>
     `<div class="nmrow"><button class="opt" style="${n === atualV ? 'background:#000;color:#fff' : 'background:#f0f0f0'}" onclick="escolherItem(${i})">${esc(n)}</button>` +
     (L.padrao.includes(n) ? '' : `<button class="nmdel" onclick="apagarItem(${i})">✕</button>`) + `</div>`).join('') +
@@ -374,7 +397,7 @@ async function gerarExcel() {
 }
 function saudacao() { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite'; }
 function textoEmail() {
-  const t = vendo ? vendo : turnoAtual(), nome = dados._nome || NOME_PADRAO;
+  const t = vendo ? vendo : turnoAtual(), nome = vendo ? (vendo.nome || dados._nome || NOME_PADRAO) : nomeAtual();
   const pontos = [];
   LISTA.forEach(({ sec, nome: item, id }) => { const v = val(id); if (v === 'NOK' || v === 'ATENÇÃO') pontos.push(`• ${sec} – ${item}: ${v}`); });
   const assunto = `Passagem de Turno – ${t.dataTxt} – Turno ${t.turma}`;
@@ -450,7 +473,7 @@ async function enviarPendentes() {
     for (const chave of [...pendentes]) {
       const p = historico[chave]; if (!p) { pendentes.delete(chave); continue; }
       const caminho = `/contents/passagens/${p.iso.slice(0, 7)}/${chave}.json`;
-      const corpoBase = { message: `Passagem ${p.dataTxt} turno ${p.turma} (${p.dados._nome || NOME_PADRAO})`, content: b64.de(JSON.stringify(p)) };
+      const corpoBase = { message: `Passagem ${p.dataTxt} turno ${p.turma} (${p.nome || p.dados._nome || NOME_PADRAO})`, content: b64.de(JSON.stringify(p)) };
       let r = await gh('PUT', caminho, Object.assign({}, corpoBase, p._sha ? { sha: p._sha } : {}));
       if (r.status === 409 || r.status === 422) {          // a versão no GitHub mudou: pega a atual e tenta de novo
         const g = await gh('GET', caminho);
@@ -533,10 +556,10 @@ function gravarHistorico() {
 function guardarNoHistorico() {
   if (vendo || !temDados()) return;
   const t = dados._turno ? turnoDaChave(dados._turno) : turnoAtual();
-  const chave = isoDe(t.dataTxt) + '-' + t.turma + '-' + idAparelho();
+  const chave = isoDe(t.dataTxt) + '-' + t.turma + '-' + idAparelho() + (dados._seq > 1 ? '-' + dados._seq : '');
   const novo = JSON.stringify(dados);
   if (historico[chave] && JSON.stringify(historico[chave].dados) === novo) return;   // nada mudou
-  historico[chave] = { chave, iso: isoDe(t.dataTxt), dataTxt: t.dataTxt, turma: t.turma, noite: t.noite, aparelho: idAparelho(),
+  historico[chave] = { chave, iso: isoDe(t.dataTxt), dataTxt: t.dataTxt, turma: t.turma, noite: t.noite, aparelho: idAparelho(), nome: nomeAtual(),
                        salvoEm: Date.now(), dados: JSON.parse(novo), _sha: historico[chave] && historico[chave]._sha };
   gravarHistorico(); agendarEnvio(chave);
 }
@@ -547,7 +570,7 @@ function turnoDaChave(ch) {      // "08/12/2026-D" -> { dataTxt, turma, noite }
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const SEMANA = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const corTurma = { A: '#8aa51a', B: '#0089c2', C: '#e08a00', D: '#555' };
-let histNivel = 'meses', histMes = null;
+let histNivel = 'meses', histMes = null, histFiltro = 'todas';
 async function abrirHistorico() {
   if (vendo) sairDoHistorico();
   await lerHistorico(); guardarNoHistorico();
@@ -570,17 +593,22 @@ function desenharHistorico() {
       : '<div class="hvazio">Ainda não tem nenhuma passagem guardada.<br><br>Elas entram aqui sozinhas assim que você começa a preencher a folha.</div>';
   } else {
     document.getElementById('hTit').textContent = MESES[+histMes.slice(5, 7) - 1] + ' ' + histMes.slice(0, 4);
-    let h = '', dia = '';
-    lista.filter(p => p.iso.startsWith(histMes)).forEach(p => {
+    const F = { todas: 'Todas', nok: 'Com NOK', andamento: 'Em andamento', A: 'A', B: 'B', C: 'C', D: 'D' };
+    let h = `<button class="hrel" onclick="relatorioMes('${histMes}')">📊 Relatório do mês (Excel)</button>` +
+      `<div class="chips">${Object.entries(F).map(([k, v]) => `<button class="chip ${histFiltro === k ? 'on' : ''}" onclick="histFiltro='${k}';desenharHistorico()">${v}</button>`).join('')}</div>`, dia = '';
+    const passa = p => histFiltro === 'todas' || (histFiltro === 'nok' && contarNOK(p.dados) > 0) || (histFiltro === 'andamento' && !p.dados._finalizada) || p.turma === histFiltro;
+    const doMes = lista.filter(p => p.iso.startsWith(histMes) && passa(p));
+    if (!doMes.length) h += '<div class="hvazio">Nenhuma passagem com esse filtro.</div>';
+    doMes.forEach(p => {
       if (p.iso !== dia) { dia = p.iso; const dt = new Date(p.iso + 'T12:00'); h += `<div class="hdia">${SEMANA[dt.getDay()]}, ${p.dataTxt.slice(0, 5)}</div>`; }
-      const nok = contarNOK(p.dados), nome = p.dados._nome || NOME_PADRAO;
-      h += `<button class="hitem" onclick="abrirPassagem('${p.chave || (p.iso + '-' + p.turma)}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}<br><small>Elaborado por ${esc(nome)}${p.aparelho === idAparelho() ? ' (este celular)' : ''}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
+      const nok = contarNOK(p.dados), nome = p.nome || p.dados._nome || NOME_PADRAO;
+      h += `<button class="hitem" onclick="abrirPassagem('${p.chave || (p.iso + '-' + p.turma)}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}${p.dados._finalizada ? `<span class="sit f">✅ ${horaDe(p.dados._finalizada)}</span>` : '<span class="sit a">✏️ em andamento</span>'}<br><small>Elaborado por ${esc(nome)}${p.aparelho === idAparelho() ? ' (este celular)' : ''}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
     });
     el.innerHTML = h;
   }
   document.getElementById('hist').scrollTop = 0;
 }
-function abrirMes(m) { histMes = m; histNivel = 'dias'; desenharHistorico(); }
+function abrirMes(m) { histMes = m; histNivel = 'dias'; histFiltro = 'todas'; desenharHistorico(); }
 function voltarHist() { if (histNivel === 'dias') { histNivel = 'meses'; desenharHistorico(); } else document.getElementById('hist').classList.remove('show'); }
 function abrirPassagem(chave) {
   const p = historico[chave]; if (!p) return;
@@ -597,7 +625,7 @@ function sairDoHistorico() {
   document.getElementById('vendoBar').classList.remove('show');
   montar();
 }
-function abrirMenu() { document.getElementById('ovMenu').classList.add('show'); }
+function abrirMenu() { document.getElementById('mReabrir').style.display = dados._finalizada && !vendo ? '' : 'none'; document.getElementById('ovMenu').classList.add('show'); }
 
 /* ===== CÉLULAS ===== */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -612,6 +640,7 @@ function tx(id, tit, sec, a = '', k = 'tx', c = '') { reg(sec, tit, id); const v
   return `<td class="ed ${cl}" data-id="${id}" data-k="${k}" data-t="${esc(tit)}" ${a}>${esc(v)}</td>`; }
 const nm = t => `<td class="nm">${t}</td>`;
 const bar = (t, n) => `<tr><td class="bar" colspan="${n}">${t}</td></tr>`;
+const barOK = (t, n, p) => `<tr><td class="bar ed" data-k="tudook" data-s="${p}" colspan="${n}">${t}</td></tr>`;
 const LARG = 1288;   // largura útil da folha em pixels
 const cols = w => {
   const t = w.reduce((a, b) => a + b, 0), exato = w.map(x => x / t * LARG), px = exato.map(Math.floor);
@@ -624,7 +653,7 @@ const cols = w => {
 function montar() {
   LISTA.length = 0;
   const t = vendo ? vendo : turnoAtual();
-  const nome = dados._nome || NOME_PADRAO;
+  const nome = vendo ? (vendo.nome || vendo.dados._nome || NOME_PADRAO) : nomeAtual();
   let h = `<div class="faixa"><i style="background:#cbdb2b"></i><i style="background:#f99d1d"></i><i style="background:#00adee"></i></div>
     <table>${cols([1,1,1])}<tr><td class="tit" colspan="3">Passagem de Turno</td></tr>
     <tr><td class="dt" style="border-right:none">Data: <b>${t.dataTxt}</b></td>
@@ -633,7 +662,7 @@ function montar() {
 
   // MOAGEM
   const MO = ['Manipulador','Esteira 1','Esteira 2','Triturador','Esteira 3','Linha 1','Linha 2','Silo','Staff'];
-  h += `<table>${cols([150,120,703,190,125])}${bar('Moagem',5)}
+  h += `<table>${cols([150,120,703,190,125])}${barOK('Moagem',5,'m')}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th colspan="2">Observações Gerais</th></tr>`;
   MO.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`m.${i}.st`, n, 'Moagem')}${tx(`m.${i}.info`, n + ' – Informações', 'Moagem')}`;
@@ -645,7 +674,7 @@ function montar() {
 
   // E.T.A.
   const ET = ['Tanque 1','Separador 1','Separador 2','Equalizador','Floculador','Flotador','Prensa','Tanque Lodo','Tanque 2','Staff'];
-  h += `<table>${cols([150,120,703,190,125])}${bar('E.T.A.',5)}
+  h += `<table>${cols([150,120,703,190,125])}${barOK('E.T.A.',5,'e')}
     <tr><th>Equipamentos</th><th>OK/NOK</th><th>Informações</th><th>Água</th>${st('e.agua','Água','E.T.A.')}</tr>`;
   ET.forEach((n, i) => {
     h += `<tr>${nm(n)}${st(`e.${i}.st`, n, 'E.T.A.')}${tx(`e.${i}.info`, n + ' – Informações', 'E.T.A.')}`;
@@ -659,7 +688,7 @@ function montar() {
   h += `</table>`;
 
   // EXTRUSÃO
-  h += `<table>${cols([150,110,92,118,80,122,616])}${bar('Extrusão',7)}
+  h += `<table>${cols([150,110,92,118,80,122,616])}${barOK('Extrusão',7,'x')}
     <tr><th>Máquina</th><th>kg/h</th><th>Cor</th><th>Fragrância</th><th>% ADT</th><th>Degasagem</th><th>Informações</th></tr>`;
   for (let i = 1; i <= 6; i++) {
     const s = 'Extrusão', m = 'Máquina ' + i;
@@ -697,6 +726,7 @@ function montar() {
 
   document.getElementById('sheet').innerHTML = h;
   verificarTurno();
+  desenharSituacao();
 }
 
 /* ===== TOQUE NAS CÉLULAS ===== */
@@ -704,9 +734,12 @@ let atual = null;
 document.getElementById('sheet').addEventListener('click', e => {
   if (vendo) { toast('Passagem antiga: só para ver e compartilhar'); return; }
   const td = e.target.closest('td.ed'); if (!td) return;
+  if (dados._finalizada) { toast('✅ Passagem finalizada. Para corrigir: ⋮ › Reabrir passagem'); return; }
+  if (travado) { toast('🔒 Toque no cadeado (embaixo, à esquerda) para editar'); return; }
   atual = td;
+  if (td.dataset.k === 'tudook') { tudoOK(td.dataset.s); return; }
   if (td.dataset.k === 'nome') {
-    abrirLista('nome', dados._nome || NOME_PADRAO, v => { if (v === NOME_PADRAO) delete dados._nome; else dados._nome = v; salvarDados(); montar(); });
+    abrirLista('nome', nomeAtual(), v => { if (v === (coordenador() || NOME_PADRAO)) delete dados._nome; else dados._nome = v; marcar(); montar(); });
     return;
   }
   if (td.dataset.k.startsWith('ls:')) {
@@ -751,15 +784,173 @@ function temDados() { return Object.keys(dados).some(k => k[0] !== '_' && !FIXOS
 function verificarTurno() {
   if (vendo) { document.getElementById('aviso').style.display = 'none'; return; }
   const mudou = dados._turno && dados._turno !== turnoAtual().chave && temDados();
+  if (mudou && dados._finalizada) { setTimeout(() => novaPassagem(true), 50); document.getElementById('aviso').style.display = 'none'; return; }
   document.getElementById('aviso').style.display = mudou ? 'block' : 'none';
 }
-function limpar(direto) {
+
+/* ===== MODO PROFISSIONAL: cadeado, coordenador, finalizar, nova passagem, tudo OK ===== */
+
+/* --- Cadeado (igual ao Controle Trimmer): abre trancado; toca no cadeado para editar --- */
+let travado = true;
+function iconeCadeado() {
+  const c = travado ? '#e53935' : '#1e9e4a';
+  return `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="${c}" fill-opacity=".25"/><path d="${travado ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.6-1.7'}"/></svg>`;
+}
+function desenharCadeado() { const b = document.getElementById('bLock'); if (b) b.innerHTML = iconeCadeado(); }
+function trocarCadeado() {
+  if (vendo) { toast('Passagem antiga: só para ver'); return; }
+  if (dados._finalizada) { toast('✅ Passagem finalizada. Para corrigir: ⋮ › Reabrir passagem'); return; }
+  travado = !travado; desenharCadeado(); toast(travado ? '🔒 Travado' : '🔓 Liberado para editar');
+}
+
+/* --- Coordenador deste celular (cada celular é de uma pessoa) --- */
+const coordenador = () => localStorage.getItem('coordenador') || '';
+const nomeAtual = () => dados._nome || coordenador() || NOME_PADRAO;
+function escolherCoordenador(primeiraVez) {
+  abrirLista('nome', coordenador(), v => {
+    localStorage.setItem('coordenador', v);
+    if (dados._nome === v) delete dados._nome;
+    salvarDados(); montar(); toast('👤 Este celular é de ' + v);
+  }, primeiraVez ? 'Quem usa este celular?' : 'Coordenador deste celular');
+}
+
+/* --- Janelinha de confirmação (usada em várias partes) --- */
+let confOk = null;
+function confirmar(titulo, texto, botao, cb, perigo) {
+  document.getElementById('cfTit').textContent = titulo;
+  document.getElementById('cfTxt').innerHTML = texto;
+  const b = document.getElementById('cfBtn'); b.textContent = botao; b.style.background = perigo ? '#c62828' : '#000';
+  confOk = cb; document.getElementById('ovConf').classList.add('show');
+}
+function confirmarOk() { fechar(); const f = confOk; confOk = null; if (f) f(); }
+
+/* --- Conferência + Finalizar --- */
+const OBRIGATORIOS = () => [
+  ...[...Array(9).keys()].map(i => `m.${i}.st`), ...[...Array(10).keys()].map(i => `e.${i}.st`), 'e.agua',
+  ...[1, 2, 3, 4, 5, 6].map(i => `x.${i}.deg`), 'x.staff'];
+function nomeDoItem(id) { const it = LISTA.find(x => x.id === id); return it ? `${it.sec} – ${it.nome}` : id; }
+function finalizar() {
+  if (vendo) { toast('Passagem antiga: só para ver'); return; }
+  if (dados._finalizada) { abrirExportar(); return; }
+  const faltam = OBRIGATORIOS().filter(id => !val(id));
+  if (faltam.length) {
+    confirmar('Falta marcar', `Antes de finalizar, marque OK / NOK em:<br><br><b>${faltam.map(nomeDoItem).join('<br>')}</b>`,
+      'Voltar e completar', () => { travado = false; desenharCadeado(); });
+    return;
+  }
+  const t = turnoAtual();
+  confirmar('Finalizar a passagem?', `Turno <b>${t.turma}</b> · ${t.dataTxt} · por <b>${esc(nomeAtual())}</b><br><br>Depois de finalizada, a passagem fica travada e vai para o histórico de todos.`,
+    '✅ Finalizar', () => {
+      dados._finalizada = Date.now(); dados._finalizadaPor = nomeAtual();
+      travado = true; marcar(); montar(); desenharCadeado();
+      toast('✅ Passagem finalizada'); setTimeout(abrirExportar, 600);
+    });
+}
+function reabrir() {
+  if (!dados._finalizada) { toast('A passagem não está finalizada'); return; }
+  confirmar('Reabrir a passagem?', 'Ela volta a poder ser editada. Lembre de finalizar de novo depois.', 'Reabrir', () => {
+    delete dados._finalizada; delete dados._finalizadaPor; travado = false; marcar(); montar(); desenharCadeado(); toast('🔓 Passagem reaberta');
+  }, true);
+}
+const horaDe = ms => new Date(ms).toTimeString().slice(0, 5);
+function desenharSituacao() {
+  const b = document.getElementById('bFin'); if (!b) return;
+  if (vendo) { b.textContent = vendo.dados._finalizada ? '✅ Finalizada' : '✏️ Em andamento'; b.classList.add('fin'); return; }
+  b.classList.toggle('fin', !!dados._finalizada);
+  b.textContent = dados._finalizada ? '✅ Finalizada ' + horaDe(dados._finalizada) : '✅ Finalizar';
+}
+
+/* --- Nova passagem (no lugar do antigo "Limpar") --- */
+function novaPassagem(direto) {
   if (vendo) { sairDoHistorico(); return; }
-  guardarNoHistorico();
-  if (!direto && !confirm('Limpar a folha? (Modelos, clientes e cores continuam)')) return;
-  Object.keys(dados).forEach(k => { if (k[0] !== '_' && !FIXOS.test(k)) delete dados[k]; });
-  delete dados._nome;
-  marcar(); montar(); toast('Folha limpa');
+  const fazer = () => {
+    guardarNoHistorico();
+    const t = turnoAtual(), mesmoTurno = dados._turno === t.chave;
+    const seq = mesmoTurno && temDados() ? (dados._seq || 1) + 1 : 1;     // 2ª passagem no mesmo turno não apaga a 1ª
+    Object.keys(dados).forEach(k => { if (!FIXOS.test(k)) delete dados[k]; });
+    if (seq > 1) dados._seq = seq;
+    travado = false; marcar(); montar(); desenharCadeado(); toast('📄 Passagem nova começada');
+  };
+  if (direto || !temDados()) { fazer(); return; }
+  confirmar('Começar passagem nova?', 'A atual fica guardada no Histórico.' + (dados._finalizada ? '' : '<br><br><b style="color:#c62828">Atenção: a atual ainda NÃO foi finalizada.</b>'), 'Começar nova', fazer);
+}
+function limpar(direto) { novaPassagem(direto); }
+
+/* --- Tudo OK: toque na faixa preta da parte (Moagem, E.T.A., Extrusão) --- */
+const PARTES = {
+  m: { nome: 'Moagem', ids: () => [...Array(9).keys()].map(i => `m.${i}.st`) },
+  e: { nome: 'E.T.A.', ids: () => [...[...Array(10).keys()].map(i => `e.${i}.st`), 'e.agua'] },
+  x: { nome: 'Extrusão', ids: () => [...[1, 2, 3, 4, 5, 6].map(i => `x.${i}.deg`), 'x.staff'] },
+};
+function tudoOK(p) {
+  const parte = PARTES[p], vazios = parte.ids().filter(id => !val(id));
+  if (!vazios.length) { toast(parte.nome + ': já está tudo marcado'); return; }
+  confirmar('Tudo OK em ' + parte.nome + '?', `Marca <b>OK</b> nos <b>${vazios.length}</b> itens que estão em branco. O que já está marcado (NOK, ATENÇÃO…) não muda.`,
+    '✓ Tudo OK', () => { vazios.forEach(id => { dados[id] = 'OK'; }); marcar(); montar(); toast('✓ ' + parte.nome + ': ' + vazios.length + ' itens OK'); });
+}
+
+/* --- Aviso da chave do GitHub (vence em 1 ano) --- */
+const CHAVE_VENCE = '2027-12-10';
+function avisoChave() {
+  const dias = Math.ceil((new Date(CHAVE_VENCE + 'T12:00') - new Date()) / 86400000);
+  if (dias <= 30) setTimeout(() => toast(dias > 0 ? `⚠ A chave do GitHub vence em ${dias} dia(s). Avise o responsável.` : '⚠ A chave do GitHub venceu. Os celulares pararam de sincronizar.'), 2500);
+}
+
+/* ===== RELATÓRIO DO MÊS (Excel) =====
+   Aba "Resumo": quantas vezes cada item deu NOK / ATENÇÃO no mês.
+   Aba "Passagens": uma linha por passagem (data, turno, quem fez, situação, NOK). */
+async function relatorioMes(m) {
+  toast('Montando o relatório…');
+  try { await carregarExcelJS(); } catch (e) { toast('⚠ Sem internet para montar o Excel'); return; }
+  const lista = Object.values(historico).filter(p => p.iso.startsWith(m)).sort((a, b) => (a.iso + (a.noite ? 'b' : 'a')).localeCompare(b.iso + (b.noite ? 'b' : 'a')));
+  const nomes = {}; LISTA.forEach(x => { nomes[x.id] = { sec: x.sec, nome: x.nome }; });
+  const cont = {};
+  lista.forEach(p => Object.entries(p.dados).forEach(([id, v]) => {
+    if (v !== 'NOK' && v !== 'ATENÇÃO' || !nomes[id]) return;
+    cont[id] = cont[id] || { nok: 0, at: 0 }; if (v === 'NOK') cont[id].nok++; else cont[id].at++;
+  }));
+  const wb = new ExcelJS.Workbook(), titulo = `Passagens de Turno – ${MESES[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+  const borda = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+  const cabec = (ws, cols) => {
+    ws.mergeCells(1, 1, 1, cols.length); const t = ws.getCell(1, 1);
+    t.value = titulo; t.font = { bold: true, size: 14 }; t.alignment = { horizontal: 'center' }; ws.getRow(1).height = 24;
+    const r = ws.getRow(3); cols.forEach((c, i) => { const cel = r.getCell(i + 1); cel.value = c[0]; ws.getColumn(i + 1).width = c[1];
+      cel.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111111' } };
+      cel.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cel.border = borda; });
+    ws.views = [{ state: 'frozen', ySplit: 3, showGridLines: false }];
+  };
+  const linha = (ws, n, vals, cores) => { const r = ws.getRow(n); vals.forEach((v, i) => { const c = r.getCell(i + 1); c.value = v; c.border = borda;
+    c.alignment = { vertical: 'middle', horizontal: i === vals.length - 1 && vals.length > 4 ? 'left' : 'center', wrapText: true };
+    if (cores && cores[i]) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cores[i] } }; }); };
+  // Aba Resumo
+  const r1 = wb.addWorksheet('Resumo');
+  cabec(r1, [['Parte', 16], ['Item', 34], ['NOK', 10], ['ATENÇÃO', 12]]);
+  const itens = Object.entries(cont).sort((a, b) => b[1].nok - a[1].nok || b[1].at - a[1].at);
+  if (!itens.length) linha(r1, 4, ['—', 'Nenhum NOK ou ATENÇÃO no mês', 0, 0]);
+  itens.forEach(([id, c], i) => linha(r1, 4 + i, [nomes[id].sec, nomes[id].nome, c.nok, c.at], [null, null, c.nok ? 'FFFFC7CE' : null, c.at ? 'FFFFEB9C' : null]));
+  const fim = 5 + Math.max(itens.length, 1);
+  r1.getCell(fim, 1).value = `Total de passagens no mês: ${lista.length}`; r1.getCell(fim, 1).font = { bold: true };
+  // Aba Passagens
+  const r2 = wb.addWorksheet('Passagens');
+  cabec(r2, [['Data', 12], ['Dia', 11], ['Turno', 8], ['Período', 9], ['Elaborado por', 18], ['Situação', 18], ['Qtd NOK', 9], ['NOK / ATENÇÃO', 70]]);
+  lista.forEach((p, i) => {
+    const pts = Object.entries(p.dados).filter(([id, v]) => (v === 'NOK' || v === 'ATENÇÃO') && nomes[id]).map(([id, v]) => `${nomes[id].sec} – ${nomes[id].nome}: ${v}`);
+    const nok = pts.filter(x => x.endsWith('NOK')).length, dt = new Date(p.iso + 'T12:00');
+    linha(r2, 4 + i, [p.dataTxt, SEMANA[dt.getDay()], p.turma, p.noite ? 'Noite' : 'Dia', p.nome || p.dados._nome || NOME_PADRAO,
+      p.dados._finalizada ? 'Finalizada ' + horaDe(p.dados._finalizada) : 'Em andamento', nok, pts.join('\n') || 'Tudo OK'],
+      [null, null, null, null, null, p.dados._finalizada ? 'FFC6EFCE' : 'FFFFEB9C', nok ? 'FFFFC7CE' : null, null]);
+  });
+  const buf = await wb.xlsx.writeBuffer(); let bin = ''; const u = new Uint8Array(buf);
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  await compartilharArquivo(btoa(bin), `Relatorio_Passagens_${m}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', titulo);
+}
+async function compartilharArquivo(b64x, nome, mime, titulo) {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share) {
+    try { const r = await P.Filesystem.writeFile({ path: nome, data: b64x, directory: 'CACHE' }); await P.Share.share({ title: titulo, files: [r.uri], dialogTitle: titulo }); } catch (e) {}
+    return;
+  }
+  const a = document.createElement('a'); a.href = 'data:' + mime + ';base64,' + b64x; a.download = nome; a.click();
 }
 
 /* ===== TAMANHO: a folha sempre cabe na largura da tela ===== */
@@ -789,7 +980,7 @@ function ajustar() {
   sh.style.transform = `scale(${k})`;
   cx.style.width = (1290 * k + 2) + 'px';
   cx.style.height = (sh.offsetHeight * k) + 'px';
-  document.getElementById('bZoom').textContent = ampliado ? '🔍 Diminuir' : '🔍 Ampliar';
+  const bz = document.getElementById('bZoom'); bz.textContent = '🔍'; bz.style.background = ampliado ? '#111' : ''; bz.style.color = ampliado ? '#fff' : '';
 }
 function trocarZoom() { ampliado = !ampliado; ajustar(); }
 window.addEventListener('resize', ajustar);
@@ -913,6 +1104,9 @@ document.getElementById('versao').textContent = 'Versão: ' + VERSAO_TXT;
 medirEncolhimento();
 montar(); ajustar();
 lerHistorico().then(() => { guardarNoHistorico(); enviarPendentes(); baixarDosOutros(); });
+desenharCadeado();
+if (!coordenador()) setTimeout(() => escolherCoordenador(true), 400);
+avisoChave();
 try { document.fonts.ready.then(() => { medirEncolhimento(); ajustar(); }); } catch (e) {}
 try {
   const vista = localStorage.getItem('versaoVista');
