@@ -245,8 +245,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0014';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 13:22';     // dia e hora em que foi publicada
+const VERSAO = 'v0015';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 13:26';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -402,9 +402,9 @@ function textoEmail() {
   const pontos = [];
   LISTA.forEach(({ sec, nome: item, id }) => { const v = val(id); if (v === 'NOK' || v === 'ATENÇÃO') pontos.push(`• ${sec} – ${item}: ${v}`); });
   const assunto = `Passagem de Turno – ${t.dataTxt} – Turno ${t.turma}`;
-  const corpo = `${saudacao()},\n\nSegue a passagem de turno.\n\nData: ${t.dataTxt}\nTurno: ${t.turma} (${t.noite ? 'noite' : 'dia'})\nElaborado por: ${nome}\n\n` +
+  const corpo = `${saudacao()},\n\nSegue a passagem de turno.\n\nData: ${t.dataTxt}\nTurno: ${t.turma}\nElaborado por: ${nome}\n\n` +
     (pontos.length ? `Pontos de atenção:\n${pontos.join('\n')}\n\n` : 'Todos os itens OK.\n\n') +
-    `A passagem completa está no Excel em anexo.\n\nAtenciosamente,\n${nome}`;
+    `Atenciosamente,\n${nome}`;
   return { assunto, corpo };
 }
 const EMAIL_PADRAO = 'Ahamed.Ballout@campolimpoplasticos.com.br';
