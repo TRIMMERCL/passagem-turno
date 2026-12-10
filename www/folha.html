@@ -93,6 +93,8 @@
   #vendoBar button{background:#fff;color:#000;border:none;border-radius:8px;padding:7px 10px;font-weight:700;font-size:13px}
   .corb{padding:10px 4px;font-size:14px;border:3px solid transparent}
   .corb.sel{border-color:#000}
+  .sh label.emL{display:block;font:700 13px system-ui,sans-serif;color:#333;margin:0 0 10px}
+  .sh label.emL input{display:block;width:100%;height:auto;margin-top:4px;min-height:auto;font:16px system-ui,sans-serif;padding:11px;border:1px solid #bbb;border-radius:9px}
   .nmrow{display:flex;gap:8px}
   .nmrow .opt{flex:1}
   .nmdel{flex:none;width:52px;margin-bottom:8px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:18px;color:#c00}
@@ -199,7 +201,7 @@
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();novaPassagem()">📄 Nova passagem</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();escolherCoordenador()">👤 Coordenador deste celular</button>
-    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails da passagem</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails dos supervisores</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
   </div>
 </div>
@@ -207,9 +209,11 @@
 <!-- e-mails que recebem a passagem -->
 <div class="ov" id="ovEm" onclick="if(event.target===this)fechar()">
   <div class="sh">
-    <h3>📧 E-mails da passagem</h3>
-    <div style="font-size:13px;color:#666;margin-bottom:6px">Para quem vai o e-mail (separe por vírgula). Fica salvo neste celular.</div>
-    <textarea id="emListaTxt" placeholder="chefe@empresa.com, producao@empresa.com" style="min-height:90px"></textarea>
+    <h3>📧 E-mails dos supervisores</h3>
+    <div style="font-size:13px;color:#666;margin-bottom:8px">Quem <b>recebe</b> a passagem com o Excel. Pode deixar algum em branco.</div>
+    <label class="emL">Supervisor 1<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
+    <label class="emL">Supervisor 2<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
+    <label class="emL">Supervisor 3<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
     <div class="row"><button class="b" onclick="fechar()">Cancelar</button><button class="b p" onclick="salvarEmails()">Salvar</button></div>
   </div>
 </div>
@@ -247,8 +251,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0018';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 18:05';     // dia e hora em que foi publicada
+const VERSAO = 'v0019';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 18:37';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -432,10 +436,19 @@ async function enviarEmail() {
   const a = document.createElement('a'); a.href = 'data:' + MIME + ';base64,' + b64x; a.download = nome; a.click();   // navegador
 }
 function abrirEmails() {
-  document.getElementById('emListaTxt').value = emailsSalvos().join(', ');
+  const atuais = emailsSalvos();
+  document.querySelectorAll('.emC').forEach((c, i) => { c.value = atuais[i] || ''; c.style.borderColor = '#bbb'; });
   document.getElementById('ovEm').classList.add('show');
 }
-function salvarEmails() { localStorage.setItem('passagemEmails', document.getElementById('emListaTxt').value.trim()); fechar(); toast('E-mails salvos'); }
+function salvarEmails() {
+  const campos = [...document.querySelectorAll('.emC')];
+  const ruins = campos.filter(c => c.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.value.trim()));
+  campos.forEach(c => c.style.borderColor = ruins.includes(c) ? '#c62828' : '#bbb');
+  if (ruins.length) { toast('⚠ E-mail com erro (marcado em vermelho)'); return; }
+  const lista = campos.map(c => c.value.trim()).filter(Boolean);
+  localStorage.setItem('passagemEmails', lista.join(', ')); fechar();
+  toast(lista.length ? `E-mails salvos (${lista.length})` : 'Sem e-mail: o Gmail vai abrir com o "Para" vazio');
+}
 
 /* ===== CELULARES LIGADOS (sincronização pelo GitHub privado) =====
    Cada celular manda as SUAS passagens para o repositório privado "passagem-turno-dados"
