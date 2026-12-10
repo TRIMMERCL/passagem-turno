@@ -201,7 +201,7 @@
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();novaPassagem()">📄 Nova passagem</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();escolherCoordenador()">👤 Coordenador deste celular</button>
-    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails dos supervisores</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 Enviar para os e-mails</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
   </div>
 </div>
@@ -209,11 +209,11 @@
 <!-- e-mails que recebem a passagem -->
 <div class="ov" id="ovEm" onclick="if(event.target===this)fechar()">
   <div class="sh">
-    <h3>📧 E-mails dos supervisores</h3>
-    <div style="font-size:13px;color:#666;margin-bottom:8px">Quem <b>recebe</b> a passagem com o Excel. Pode deixar algum em branco.</div>
-    <label class="emL">Supervisor 1<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
-    <label class="emL">Supervisor 2<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
-    <label class="emL">Supervisor 3<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
+    <h3>📧 Enviar para os e-mails</h3>
+    <div style="font-size:13px;color:#666;margin-bottom:8px">Quem recebe a passagem com o Excel. Pode deixar algum em branco.</div>
+    <label class="emL">E-mail 1<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
+    <label class="emL">E-mail 2<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
+    <label class="emL">E-mail 3<input class="emC" type="email" inputmode="email" autocomplete="off" placeholder="nome@campolimpoplasticos.com.br"></label>
     <div class="row"><button class="b" onclick="fechar()">Cancelar</button><button class="b p" onclick="salvarEmails()">Salvar</button></div>
   </div>
 </div>
@@ -251,8 +251,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0019';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 18:37';     // dia e hora em que foi publicada
+const VERSAO = 'v0020';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 18:38';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
