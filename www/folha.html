@@ -121,8 +121,7 @@
   <div id="versao"></div>
   <button class="b ic" id="bLock" onclick="trocarCadeado()" aria-label="Cadeado"></button>
   <button class="b ic" id="bZoom" onclick="trocarZoom()" aria-label="Ampliar">🔍</button>
-  <button class="b fz" id="bFin" onclick="finalizar()">✅ Finalizar</button>
-  <button class="b p" onclick="abrirExportar()">Compartilhar</button>
+  <button class="b p" onclick="conferirECompartilhar()">Compartilhar</button>
   <button class="b ic" style="font-size:22px" onclick="abrirMenu()">⋮</button>
 </div>
 
@@ -133,8 +132,9 @@
     <button class="opt OK" onclick="setSt('OK')">OK</button>
     <button class="opt NOK" onclick="setSt('NOK')">NOK</button>
     <button class="opt ATENCAO" onclick="setSt('ATENÇÃO')">ATENÇÃO</button>
+    <button class="opt" style="background:#fff;border:1px solid #bbb" onclick="setSt('-')">–  (não está em uso)</button>
     <button class="opt" style="background:#fff;border:1px solid #bbb" onclick="setSt('N/A')">N/A</button>
-    <button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="setSt('')">Deixar em branco</button>
+    <button class="opt" style="background:#fff;border:1px dashed #bbb;color:#777" onclick="setSt('')">Apagar (deixar em branco)</button>
   </div>
 </div>
 
@@ -198,7 +198,6 @@
     <h3>Menu</h3>
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();novaPassagem()">📄 Nova passagem</button>
-    <button class="opt" style="background:#e6e6e6" id="mReabrir" onclick="fechar();reabrir()">🔓 Reabrir passagem finalizada</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();escolherCoordenador()">👤 Coordenador deste celular</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails da passagem</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
@@ -246,8 +245,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0013';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 13:16';     // dia e hora em que foi publicada
+const VERSAO = 'v0014';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 13:22';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -531,6 +530,7 @@ async function sincronizarAgora() {
    Fica num arquivo dentro do celular (historico.json); se não der, na memória do app. */
 let historico = {};      // { "2026-12-08-D": { iso, dataTxt, turma, noite, salvoEm, dados } }
 let vendo = null;        // passagem antiga aberta na tela (null = a atual)
+let vendoEditavel = false; // true = é deste celular, pode editar
 let dadosAtuais = null;  // guarda a atual enquanto olha uma antiga
 const FS = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
 const isoDe = dataTxt => dataTxt.split('/').reverse().join('-');      // 08/12/2026 -> 2026-12-08
@@ -596,16 +596,16 @@ function desenharHistorico() {
       : '<div class="hvazio">Ainda não tem nenhuma passagem guardada.<br><br>Elas entram aqui sozinhas assim que você começa a preencher a folha.</div>';
   } else {
     document.getElementById('hTit').textContent = MESES[+histMes.slice(5, 7) - 1] + ' ' + histMes.slice(0, 4);
-    const F = { todas: 'Todas', nok: 'Com NOK', andamento: 'Em andamento', A: 'A', B: 'B', C: 'C', D: 'D' };
+    const F = { todas: 'Todas', nok: 'Com NOK', meus: 'Minhas', A: 'A', B: 'B', C: 'C', D: 'D' };
     let h = `<button class="hrel" onclick="relatorioMes('${histMes}')">📊 Relatório do mês (Excel)</button>` +
       `<div class="chips">${Object.entries(F).map(([k, v]) => `<button class="chip ${histFiltro === k ? 'on' : ''}" onclick="histFiltro='${k}';desenharHistorico()">${v}</button>`).join('')}</div>`, dia = '';
-    const passa = p => histFiltro === 'todas' || (histFiltro === 'nok' && contarNOK(p.dados) > 0) || (histFiltro === 'andamento' && !p.dados._finalizada) || p.turma === histFiltro;
+    const passa = p => histFiltro === 'todas' || (histFiltro === 'nok' && contarNOK(p.dados) > 0) || (histFiltro === 'meus' && p.aparelho === idAparelho()) || p.turma === histFiltro;
     const doMes = lista.filter(p => p.iso.startsWith(histMes) && passa(p));
     if (!doMes.length) h += '<div class="hvazio">Nenhuma passagem com esse filtro.</div>';
     doMes.forEach(p => {
       if (p.iso !== dia) { dia = p.iso; const dt = new Date(p.iso + 'T12:00'); h += `<div class="hdia">${SEMANA[dt.getDay()]}, ${p.dataTxt.slice(0, 5)}</div>`; }
       const nok = contarNOK(p.dados), nome = p.nome || p.dados._nome || NOME_PADRAO;
-      h += `<button class="hitem" onclick="abrirPassagem('${p.chave || (p.iso + '-' + p.turma)}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}${p.dados._finalizada ? `<span class="sit f">✅ ${horaDe(p.dados._finalizada)}</span>` : '<span class="sit a">✏️ em andamento</span>'}<br><small>Elaborado por ${esc(nome)}${p.aparelho === idAparelho() ? ' (este celular)' : ''}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
+      h += `<button class="hitem" onclick="abrirPassagem('${p.chave || (p.iso + '-' + p.turma)}')"><span><span class="tag" style="background:${corTurma[p.turma] || '#333'}">${p.turma}</span><b>Turno ${p.turma}</b> · ${p.noite ? 'noite' : 'dia'}${p.salvoEm ? `<span class="sit f">salva ${horaDe(p.salvoEm)}</span>` : ''}<br><small>Elaborado por ${esc(nome)}${p.aparelho === idAparelho() ? ' (este celular)' : ''}${nok ? ` · <b style="color:#c00">${nok} NOK</b>` : ''}</small></span><span>›</span></button>`;
     });
     el.innerHTML = h;
   }
@@ -617,18 +617,19 @@ function abrirPassagem(chave) {
   const p = historico[chave]; if (!p) return;
   if (!vendo) dadosAtuais = dados;
   vendo = p; dados = JSON.parse(JSON.stringify(p.dados));
+  vendoEditavel = p.aparelho === idAparelho(); travado = true; desenharCadeado();
   document.getElementById('hist').classList.remove('show');
-  document.getElementById('vendoTxt').textContent = '🗂️ ' + p.dataTxt.slice(0, 5) + ' · Turno ' + p.turma + ' (só para ver)';
+  document.getElementById('vendoTxt').textContent = '🗂️ ' + p.dataTxt.slice(0, 5) + ' · Turno ' + p.turma + (vendoEditavel ? ' · sua (pode editar)' : ' · só para ver');
   document.getElementById('vendoBar').classList.add('show');
   montar();
 }
 function sairDoHistorico() {
   if (!vendo) return;
-  dados = dadosAtuais; vendo = null; dadosAtuais = null;
+  dados = dadosAtuais; vendo = null; dadosAtuais = null; vendoEditavel = false; travado = true; desenharCadeado();
   document.getElementById('vendoBar').classList.remove('show');
   montar();
 }
-function abrirMenu() { document.getElementById('mReabrir').style.display = dados._finalizada && !vendo ? '' : 'none'; document.getElementById('ovMenu').classList.add('show'); }
+function abrirMenu() { document.getElementById('ovMenu').classList.add('show'); }
 
 /* ===== CÉLULAS ===== */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -735,9 +736,8 @@ function montar() {
 /* ===== TOQUE NAS CÉLULAS ===== */
 let atual = null;
 document.getElementById('sheet').addEventListener('click', e => {
-  if (vendo) { toast('Passagem antiga: só para ver e compartilhar'); return; }
   const td = e.target.closest('td.ed'); if (!td) return;
-  if (dados._finalizada) { toast('✅ Passagem finalizada. Para corrigir: ⋮ › Reabrir passagem'); return; }
+  if (vendo && !vendoEditavel) { toast('Passagem de outro coordenador: só para ver e compartilhar'); return; }
   if (travado) { toast('🔒 Toque no cadeado (embaixo, à esquerda) para editar'); return; }
   atual = td;
   if (td.dataset.k === 'tudook') { tudoOK(td.dataset.s); return; }
@@ -782,7 +782,15 @@ function salvarTx() {
 }
 
 /* ===== TURNO / LIMPAR ===== */
-function marcar() { if (vendo) return; dados._turno = turnoAtual().chave; salvarDados(); guardarNoHistorico(); }
+function marcar() {
+  if (vendo) {
+    if (!vendoEditavel) return;
+    const ch = vendo.chave; vendo.dados = JSON.parse(JSON.stringify(dados)); vendo.salvoEm = Date.now();
+    if (ch) { historico[ch] = vendo; gravarHistorico(); agendarEnvio(ch); }
+    return;
+  }
+  dados._turno = turnoAtual().chave; salvarDados(); guardarNoHistorico();
+}
 function temDados() { return Object.keys(dados).some(k => k[0] !== '_' && !FIXOS.test(k) && !k.endsWith('!r') && !k.endsWith('!c') && dados[k]); }
 function verificarTurno() {
   if (vendo) { document.getElementById('aviso').style.display = 'none'; return; }
@@ -801,8 +809,7 @@ function iconeCadeado() {
 }
 function desenharCadeado() { const b = document.getElementById('bLock'); if (b) b.innerHTML = iconeCadeado(); }
 function trocarCadeado() {
-  if (vendo) { toast('Passagem antiga: só para ver'); return; }
-  if (dados._finalizada) { toast('✅ Passagem finalizada. Para corrigir: ⋮ › Reabrir passagem'); return; }
+  if (vendo && !vendoEditavel) { toast('Passagem de outro coordenador: só para ver'); return; }
   travado = !travado; desenharCadeado(); toast(travado ? '🔒 Travado' : '🔓 Liberado para editar');
 }
 
@@ -823,7 +830,7 @@ function confirmar(titulo, texto, botao, cb, perigo) {
   document.getElementById('cfTit').textContent = titulo;
   document.getElementById('cfTxt').innerHTML = texto;
   const b = document.getElementById('cfBtn'); b.textContent = botao; b.style.background = perigo ? '#c62828' : '#000';
-  confOk = cb; document.getElementById('ovConf').classList.add('show');
+  confOk = cb; document.querySelector('#ovConf .row .b').textContent = 'Cancelar'; document.getElementById('ovConf').classList.add('show');
 }
 function confirmarOk() { fechar(); const f = confOk; confOk = null; if (f) f(); }
 
@@ -832,36 +839,15 @@ const OBRIGATORIOS = () => [
   ...[...Array(9).keys()].map(i => `m.${i}.st`), ...[...Array(10).keys()].map(i => `e.${i}.st`), 'e.agua',
   ...[1, 2, 3, 4, 5, 6].map(i => `x.${i}.deg`), 'x.staff'];
 function nomeDoItem(id) { const it = LISTA.find(x => x.id === id); return it ? `${it.sec} – ${it.nome}` : id; }
-function finalizar() {
-  if (vendo) { toast('Passagem antiga: só para ver'); return; }
-  if (dados._finalizada) { abrirExportar(); return; }
+function conferirECompartilhar() {      // antes de compartilhar, avisa o que ficou sem marcar
   const faltam = OBRIGATORIOS().filter(id => !val(id));
-  if (faltam.length) {
-    confirmar('Falta marcar', `Antes de finalizar, marque OK / NOK em:<br><br><b>${faltam.map(nomeDoItem).join('<br>')}</b>`,
-      'Voltar e completar', () => { travado = false; desenharCadeado(); });
-    return;
-  }
-  const t = turnoAtual();
-  confirmar('Finalizar a passagem?', `Turno <b>${t.turma}</b> · ${t.dataTxt} · por <b>${esc(nomeAtual())}</b><br><br>Depois de finalizada, a passagem fica travada e vai para o histórico de todos.`,
-    '✅ Finalizar', () => {
-      dados._finalizada = Date.now(); dados._finalizadaPor = nomeAtual();
-      travado = true; marcar(); montar(); desenharCadeado();
-      toast('✅ Passagem finalizada'); setTimeout(abrirExportar, 600);
-    });
-}
-function reabrir() {
-  if (!dados._finalizada) { toast('A passagem não está finalizada'); return; }
-  confirmar('Reabrir a passagem?', 'Ela volta a poder ser editada. Lembre de finalizar de novo depois.', 'Reabrir', () => {
-    delete dados._finalizada; delete dados._finalizadaPor; travado = false; marcar(); montar(); desenharCadeado(); toast('🔓 Passagem reaberta');
-  }, true);
+  if (!faltam.length) { abrirExportar(); return; }
+  confirmar('Faltou marcar', `Estes itens estão <b>em branco</b>. Marque OK / NOK, ou o risquinho ( – ) se não estiver em uso:<br><br><b>${faltam.map(nomeDoItem).join('<br>')}</b>`,
+    'Compartilhar mesmo assim', abrirExportar);
+  document.querySelector('#ovConf .row .b').textContent = 'Voltar e completar';
 }
 const horaDe = ms => new Date(ms).toTimeString().slice(0, 5);
-function desenharSituacao() {
-  const b = document.getElementById('bFin'); if (!b) return;
-  if (vendo) { b.textContent = vendo.dados._finalizada ? '✅ Finalizada' : '✏️ Em andamento'; b.classList.add('fin'); return; }
-  b.classList.toggle('fin', !!dados._finalizada);
-  b.textContent = dados._finalizada ? '✅ Finalizada ' + horaDe(dados._finalizada) : '✅ Finalizar';
-}
+function desenharSituacao() {}
 
 /* --- Nova passagem (no lugar do antigo "Limpar") --- */
 function novaPassagem(direto) {
@@ -875,7 +861,7 @@ function novaPassagem(direto) {
     travado = false; marcar(); montar(); desenharCadeado(); toast('📄 Passagem nova começada');
   };
   if (direto || !temDados()) { fazer(); return; }
-  confirmar('Começar passagem nova?', 'A atual fica guardada no Histórico.' + (dados._finalizada ? '' : '<br><br><b style="color:#c62828">Atenção: a atual ainda NÃO foi finalizada.</b>'), 'Começar nova', fazer);
+  confirmar('Começar passagem nova?', 'A atual fica guardada no Histórico.', 'Começar nova', fazer);
 }
 function limpar(direto) { novaPassagem(direto); }
 
@@ -935,13 +921,13 @@ async function relatorioMes(m) {
   r1.getCell(fim, 1).value = `Total de passagens no mês: ${lista.length}`; r1.getCell(fim, 1).font = { bold: true };
   // Aba Passagens
   const r2 = wb.addWorksheet('Passagens');
-  cabec(r2, [['Data', 12], ['Dia', 11], ['Turno', 8], ['Período', 9], ['Elaborado por', 18], ['Situação', 18], ['Qtd NOK', 9], ['NOK / ATENÇÃO', 70]]);
+  cabec(r2, [['Data', 12], ['Dia', 11], ['Turno', 8], ['Período', 9], ['Elaborado por', 18], ['Última alteração', 18], ['Qtd NOK', 9], ['NOK / ATENÇÃO', 70]]);
   lista.forEach((p, i) => {
     const pts = Object.entries(p.dados).filter(([id, v]) => (v === 'NOK' || v === 'ATENÇÃO') && nomes[id]).map(([id, v]) => `${nomes[id].sec} – ${nomes[id].nome}: ${v}`);
     const nok = pts.filter(x => x.endsWith('NOK')).length, dt = new Date(p.iso + 'T12:00');
     linha(r2, 4 + i, [p.dataTxt, SEMANA[dt.getDay()], p.turma, p.noite ? 'Noite' : 'Dia', p.nome || p.dados._nome || NOME_PADRAO,
-      p.dados._finalizada ? 'Finalizada ' + horaDe(p.dados._finalizada) : 'Em andamento', nok, pts.join('\n') || 'Tudo OK'],
-      [null, null, null, null, null, p.dados._finalizada ? 'FFC6EFCE' : 'FFFFEB9C', nok ? 'FFFFC7CE' : null, null]);
+      p.salvoEm ? new Date(p.salvoEm).toLocaleString('pt-BR').slice(0, 17) : '', nok, pts.join('\n') || 'Tudo OK'],
+      [null, null, null, null, null, null, nok ? 'FFFFC7CE' : null, null]);
   });
   const buf = await wb.xlsx.writeBuffer(); let bin = ''; const u = new Uint8Array(buf);
   for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
