@@ -7,6 +7,7 @@
     "@capacitor/core": "latest",
     "@capacitor/cli": "latest",
     "@capacitor/share": "latest",
-    "@capacitor/filesystem": "latest"
+    "@capacitor/filesystem": "latest",
+    "@capacitor/app": "latest"
   }
 }

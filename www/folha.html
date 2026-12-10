@@ -245,8 +245,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0015';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 13:26';     // dia e hora em que foi publicada
+const VERSAO = 'v0016';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 17:57';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -941,6 +941,30 @@ async function compartilharArquivo(b64x, nome, mime, titulo) {
   }
   const a = document.createElement('a'); a.href = 'data:' + mime + ';base64,' + b64x; a.download = nome; a.click();
 }
+
+/* ===== BOTÃO VOLTAR DO CELULAR =====
+   Cada toque no "voltar" desfaz um passo, como num app normal:
+   1) fecha a janelinha aberta  2) volta dentro do histórico (dias → meses → fecha)
+   3) sai da passagem antiga e volta para a atual  4) tira o zoom
+   5) na tela principal: 1º toque avisa, 2º toque (em até 2 s) minimiza o app (nada se perde). */
+let ultimoVoltar = 0;
+function voltarApp() {
+  const aberta = document.querySelector('.ov.show');
+  if (aberta) { fechar(); return; }
+  if (document.getElementById('hist').classList.contains('show')) { voltarHist(); return; }
+  if (vendo) { sairDoHistorico(); desenharHistorico(); document.getElementById('hist').classList.add('show'); return; }
+  if (ampliado) { trocarZoom(); return; }
+  if (Date.now() - ultimoVoltar < 2000) {
+    const A = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (A) { if (A.minimizeApp) A.minimizeApp(); else A.exitApp(); }
+    return;
+  }
+  ultimoVoltar = Date.now(); toast('Toque voltar de novo para sair');
+}
+try {
+  const A = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (A && !window._voltarLigado) { window._voltarLigado = true; A.addListener('backButton', voltarApp); }
+} catch (e) {}
 
 /* ===== TAMANHO: a folha sempre cabe na largura da tela ===== */
 let ampliado = false;
