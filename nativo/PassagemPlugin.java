@@ -88,4 +88,42 @@ public class PassagemPlugin extends Plugin {
             call.reject(e.getMessage());
         }
     }
+
+    /** Abre o Gmail já pronto: para quem, assunto, texto e o Excel anexado. */
+    @PluginMethod
+    public void email(PluginCall call) {
+        try {
+            String nome = call.getString("name", "passagem.xlsx");
+            String mime = call.getString("mime", "application/octet-stream");
+            File dir = new File(getContext().getCacheDir(), "imagens");
+            dir.mkdirs();
+            File f = new File(dir, nome);
+            try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes(call)); }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+
+            String[] para = new String[0];
+            com.getcapacitor.JSArray lista = call.getArray("to");
+            if (lista != null) {
+                para = new String[lista.length()];
+                for (int k = 0; k < lista.length(); k++) para[k] = lista.getString(k);
+            }
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(mime);
+            i.putExtra(Intent.EXTRA_EMAIL, para);
+            i.putExtra(Intent.EXTRA_SUBJECT, call.getString("subject", ""));
+            i.putExtra(Intent.EXTRA_TEXT, call.getString("body", ""));
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                Intent g = new Intent(i);
+                g.setPackage("com.google.android.gm");      // Gmail
+                getActivity().startActivity(g);
+            } catch (ActivityNotFoundException e) {
+                getActivity().startActivity(Intent.createChooser(i, "Enviar por e-mail"));
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
 }

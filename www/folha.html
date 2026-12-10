@@ -156,6 +156,7 @@
     <h3>Compartilhar passagem</h3>
     <button class="opt" style="background:#25d366;color:#fff" onclick="fechar();exportarImagem('whats')">WhatsApp – Imagem</button>
     <button class="opt" style="background:#128c7e;color:#fff" onclick="fechar();exportarPDF()">WhatsApp – PDF<br><small style="font-weight:400">qualidade máxima, ótimo para ampliar</small></button>
+    <button class="opt" style="background:#1a73e8;color:#fff" onclick="fechar();enviarEmail()">📧 E-mail (Excel)</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();exportarImagem('galeria')">Salvar na galeria</button>
   </div>
 </div>
@@ -176,7 +177,18 @@
   <div class="sh">
     <h3>Menu</h3>
     <button class="opt" style="background:#000;color:#fff" onclick="fechar();abrirHistorico()">🗂️ Histórico de passagens</button>
+    <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirEmails()">📧 E-mails da passagem</button>
     <button class="opt" style="background:#e6e6e6" onclick="fechar();abrirConfigSync()">☁️ Celulares ligados</button>
+  </div>
+</div>
+
+<!-- e-mails que recebem a passagem -->
+<div class="ov" id="ovEm" onclick="if(event.target===this)fechar()">
+  <div class="sh">
+    <h3>📧 E-mails da passagem</h3>
+    <div style="font-size:13px;color:#666;margin-bottom:6px">Para quem vai o e-mail (separe por vírgula). Fica salvo neste celular.</div>
+    <textarea id="emListaTxt" placeholder="chefe@empresa.com, producao@empresa.com" style="min-height:90px"></textarea>
+    <div class="row"><button class="b" onclick="fechar()">Cancelar</button><button class="b p" onclick="salvarEmails()">Salvar</button></div>
   </div>
 </div>
 
@@ -211,8 +223,8 @@
 
 <script>
 /* ===== VERSÃO DA FOLHA (muda a cada atualização) ===== */
-const VERSAO = 'v0010';            // sobe a cada mudança (v0004, v0005...)
-const VERSAO_TXT = '10/12 11:31';     // dia e hora em que foi publicada
+const VERSAO = 'v0011';            // sobe a cada mudança (v0004, v0005...)
+const VERSAO_TXT = '10/12 12:05';     // dia e hora em que foi publicada
 
 /* ===== CORREÇÃO DO TAMANHO DE LETRA DO CELULAR =====
    Se nas Configurações do Android a letra estiver "Pequena" (ou "Grande"), o app compensa. */
@@ -303,6 +315,100 @@ function addItem() {
   fechar(); lista.cb(n);
 }
 function apagarItem(i) { const a = itens(lista.t); a.splice(i, 1); gravarItens(lista.t, a); abrirLista(lista.t, lista.atual, lista.cb); }
+
+/* ===== E-MAIL COM EXCEL =====
+   Monta um Excel igual à folha (cores, negrito, bordas, células juntas) e abre o Gmail já pronto:
+   destinatários, assunto, texto (bom dia / boa tarde / boa noite) e o Excel anexado. A pessoa só toca em Enviar. */
+function carregarExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = ok; s.onerror = () => erro(new Error('sem internet para montar o Excel'));
+    document.head.appendChild(s);
+  });
+}
+function corHex(c) {   // "rgb(198, 239, 206)" -> "FFC6EFCE"
+  const m = (c || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+  if (!m || (m[4] !== undefined && +m[4] === 0)) return null;
+  return 'FF' + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+async function gerarExcel() {
+  await carregarExcelJS();
+  // usa a mesma folha "de imagem" (tamanho real), mede onde cada célula está e copia para a planilha
+  const box = document.getElementById('exp');
+  box.innerHTML = '<div id="sheetExp" class="folha x" style="--fs:22px;--rh:1;--bw:1px;font-size:calc(22px / var(--tz, 1));width:1289px;border:none;background:#fff">' +
+    document.getElementById('sheet').innerHTML + '</div>';
+  const raiz = document.getElementById('sheetExp'), base = raiz.getBoundingClientRect();
+  const cels = [...raiz.querySelectorAll('td,th,.faixa i')].map(el => {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return { el, x1: Math.round(r.left - base.left), x2: Math.round(r.right - base.left), y1: Math.round(r.top - base.top), y2: Math.round(r.bottom - base.top), cs };
+  }).filter(c => c.x2 - c.x1 > 2 && c.y2 - c.y1 > 2);
+  const junta = vs => [...new Set(vs)].sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 2);
+  const xs = junta(cels.flatMap(c => [c.x1, c.x2])), ys = junta(cels.flatMap(c => [c.y1, c.y2]));
+  const idx = (lista, v) => { let m = 0; lista.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(lista[m] - v)) m = i; }); return m; };
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Passagem', { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
+  for (let i = 0; i < xs.length - 1; i++) ws.getColumn(i + 1).width = (xs[i + 1] - xs[i]) / 7.2;
+  for (let i = 0; i < ys.length - 1; i++) ws.getRow(i + 1).height = (ys[i + 1] - ys[i]) * 0.75;
+  const fino = { style: 'thin', color: { argb: 'FF000000' } };
+  for (const c of cels) {
+    const c1 = idx(xs, c.x1) + 1, c2 = idx(xs, c.x2), r1 = idx(ys, c.y1) + 1, r2 = idx(ys, c.y2);
+    if (c2 < c1 || r2 < r1) continue;
+    try { if (c2 > c1 || r2 > r1) ws.mergeCells(r1, c1, r2, c2); } catch (e) { continue; }
+    const cel = ws.getCell(r1, c1), ehFaixa = c.el.tagName === 'I';
+    cel.value = ehFaixa ? '' : c.el.innerText.trim().replace(/\s*\n\s*/g, '\n');
+    const fundo = corHex(c.cs.backgroundColor);
+    const peso = +c.cs.fontWeight >= 600 || c.cs.fontWeight === 'bold';
+    const tam = parseFloat(c.cs.fontSize) / 22 * 11;          // 22px na folha = fonte 11 no Excel
+    cel.font = { name: 'Calibri', size: Math.round(tam * 2) / 2, bold: peso, color: { argb: corHex(c.cs.color) || 'FF000000' } };
+    cel.alignment = { horizontal: 'center', vertical: c.el.classList.contains('obs') ? 'top' : 'middle', wrapText: true };
+    if (fundo) cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fundo } };
+    if (!ehFaixa) for (let r = r1; r <= r2; r++) for (let k = c1; k <= c2; k++)
+      ws.getCell(r, k).border = { top: r === r1 ? fino : undefined, bottom: r === r2 ? fino : undefined, left: k === c1 ? fino : undefined, right: k === c2 ? fino : undefined };
+  }
+  box.innerHTML = '';
+  const buf = await wb.xlsx.writeBuffer();
+  let bin = ''; const u = new Uint8Array(buf);
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function saudacao() { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite'; }
+function textoEmail() {
+  const t = vendo ? vendo : turnoAtual(), nome = dados._nome || NOME_PADRAO;
+  const pontos = [];
+  LISTA.forEach(({ sec, nome: item, id }) => { const v = val(id); if (v === 'NOK' || v === 'ATENÇÃO') pontos.push(`• ${sec} – ${item}: ${v}`); });
+  const assunto = `Passagem de Turno – ${t.dataTxt} – Turno ${t.turma}`;
+  const corpo = `${saudacao()},\n\nSegue a passagem de turno.\n\nData: ${t.dataTxt}\nTurno: ${t.turma} (${t.noite ? 'noite' : 'dia'})\nElaborado por: ${nome}\n\n` +
+    (pontos.length ? `Pontos de atenção:\n${pontos.join('\n')}\n\n` : 'Todos os itens OK.\n\n') +
+    `A passagem completa está no Excel em anexo.\n\nAtenciosamente,\n${nome}`;
+  return { assunto, corpo };
+}
+const emailsSalvos = () => (localStorage.getItem('passagemEmails') || '').split(/[,;\s]+/).filter(e => e.includes('@'));
+async function enviarEmail() {
+  toast('Montando o Excel…');
+  let b64x;
+  try { b64x = await gerarExcel(); } catch (e) { toast('⚠ ' + (e.message || 'não consegui montar o Excel')); return; }
+  const t = vendo ? vendo : turnoAtual(), nome = `Passagem_Turno_${t.turma}_${t.dataTxt.replace(/\//g, '-')}.xlsx`;
+  const { assunto, corpo } = textoEmail(), para = emailsSalvos();
+  const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  try {   // APK novo: abre direto o Gmail
+    if (P && P.Passagem) { await P.Passagem.email({ data: b64x, name: nome, mime: MIME, to: para, subject: assunto, body: corpo }); return; }
+  } catch (e) {}
+  if (P && P.Filesystem && P.Share) {   // APK antigo: menu do Android (escolher Gmail)
+    try {
+      const r = await P.Filesystem.writeFile({ path: nome, data: b64x, directory: 'CACHE' });
+      await P.Share.share({ title: assunto, text: corpo, files: [r.uri], dialogTitle: 'Enviar por e-mail' });
+    } catch (e) {}
+    return;
+  }
+  const a = document.createElement('a'); a.href = 'data:' + MIME + ';base64,' + b64x; a.download = nome; a.click();   // navegador
+}
+function abrirEmails() {
+  document.getElementById('emListaTxt').value = emailsSalvos().join(', ');
+  document.getElementById('ovEm').classList.add('show');
+}
+function salvarEmails() { localStorage.setItem('passagemEmails', document.getElementById('emListaTxt').value.trim()); fechar(); toast('E-mails salvos'); }
 
 /* ===== CELULARES LIGADOS (sincronização pelo GitHub privado) =====
    Cada celular manda as SUAS passagens para o repositório privado "passagem-turno-dados"
